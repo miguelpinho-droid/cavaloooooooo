@@ -1,12 +1,16 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { AudioManager } from "./audio";
 import { createCarModel, type CarModel } from "./carModel";
 import { computeStats, randomRivalBuild } from "./parts";
 import { makeCar, stepCar, topSpeed, type CarPhys } from "./physics";
 import { smokeTexture } from "./textures";
 import { DEFAULT_SETTINGS, STEER_MUL, resolveTheme } from "./settings";
-import { buildTrack, mulberry32, nearestOnTrack, pointAt, rankForScore, type BuiltTrack } from "./tracks";
+import { buildTrack, hashString, mulberry32, nearestOnTrack, pointAt, rankForScore, type BuiltTrack } from "./tracks";
 import { S, buildWorld, type World } from "./world";
 import {
   TOTAL_LAPS,
@@ -16,6 +20,8 @@ import {
   type Settings,
   type HudState,
   type InputState,
+  type NetCarState,
+  type PeerInfo,
   type RaceResults,
   type Standing,
   type Toast,
@@ -33,6 +39,44 @@ const RIVAL_NAMES = ["JABULAS", "VIPER", "ZÉ TURBO", "NEON RITA", "TANAKA", "KA
 export interface EngineCallbacks {
   onHud: (hud: HudState) => void;
   onFinish: (results: RaceResults) => void;
+  /** Multiplayer: estado do próprio carro (~15 Hz) para o NetClient publicar. */
+  onNetState?: (s: Omit<NetCarState, "id">) => void;
+}
+
+/** Opções de multiplayer recebidas da GameScreen. */
+export interface NetOpts {
+  selfId: string;
+  /** Jogadores da sala em ordem determinística (self incluído) → slot do grid. */
+  roster: string[];
+  /** PeerInfo completo (build/nome/cor) para criar os carros remotos. */
+  peers: PeerInfo[];
+  /** t0 em epoch ms: contagem regressiva sincronizada entre todos. */
+  startAt?: number;
+}
+
+interface Remote {
+  id: string;
+  name: string;
+  color: string;
+  model: CarModel;
+  tag: THREE.Sprite;
+  tagMat: THREE.SpriteMaterial;
+  /** Interpolação suave entre estados recebidos. */
+  x: number;
+  y: number;
+  angle: number;
+  tx: number;
+  ty: number;
+  ta: number;
+  v: number;
+  progress: number;
+  lap: number;
+  drifting: boolean;
+  braking: boolean;
+  nearIdx: number;
+  lastSeen: number;
+  /** Não desenha antes do primeiro estado (evita carro no spawn errado). */
+  firstState: boolean;
 }
 
 interface Car extends CarPhys {
@@ -59,7 +103,17 @@ interface Rival {
   angle: number;
   yawVis: number;
   finishedAt: number | null;
+  /** RNG próprio (semeado de forma determinística no online). */
+  rnd: () => number;
+  /** Luz de freio acesa (freiando para a curva / para o jogador). */
+  braking: boolean;
 }
+
+/** Grid escalonado de 2 colunas: [distância até a linha, faixa]. Slots 0-3 = grid clássico. */
+const GRID_SLOTS: Array<[number, number]> = [
+  [-30, 55], [-36, -55], [-160, -55], [-160, 55],
+  [-290, 55], [-290, -55], [-420, -55], [-420, 55],
+];
 
 interface Puff {
   sprite: THREE.Sprite;
@@ -146,6 +200,24 @@ export class DriftEngine3D {
   private roll = 0;
   private pitch = 0;
 
+  /* -------- pós-processamento (bloom) + resolução adaptativa -------- */
+  private composer: EffectComposer | null = null;
+  private bloom: UnrealBloomPass | null = null;
+  private basePixelRatio = 1;
+  private renderScale = 1;
+  private frameEma = 16.7;
+  private adaptTimer = 0;
+  private renderDirty = true;
+
+  /* -------- multiplayer -------- */
+  private net: NetOpts | null = null;
+  private remotes = new Map<string, Remote>();
+
+  /* -------- partículas ambiente (poeira/vagalumes) -------- */
+  private ambient: THREE.Points | null = null;
+  private ambientPos: Float32Array | null = null;
+  private ambientVel: Float32Array | null = null;
+
   private puffs: Puff[] = [];
   private puffCursor = 0;
   private smokeAcc = 0;
@@ -175,10 +247,12 @@ export class DriftEngine3D {
     cb: EngineCallbacks,
     mode: GameMode = "race",
     settings: Settings = DEFAULT_SETTINGS,
+    net: NetOpts | null = null,
   ) {
     this.settings = settings;
     this.camMode = settings.camera;
     this.mode = mode;
+    this.net = net;
     this.container = container;
     this.minimap = minimap;
     this.audio = audio;
@@ -186,11 +260,17 @@ export class DriftEngine3D {
     this.track = buildTrack(trackDef);
     this.stats = computeStats(build);
     this.vmax = topSpeed(this.stats);
+    // Escapamento define a chama: original nenhum, esportiva discreta, corrida/titânio forte.
+    this.flameScale =
+      build.exhaust === "exhaust:titanium" ? 2 :
+      build.exhaust === "exhaust:race" ? 1.6 :
+      build.exhaust === "exhaust:sport" ? 0.8 : 0;
     const th = resolveTheme(trackDef.theme, settings);
     this.rain = settings.weather === "rain";
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(settings.quality === "low" ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+    this.basePixelRatio = settings.quality === "low" ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    this.renderer = new THREE.WebGLRenderer({ antialias: settings.quality !== "low", powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(this.basePixelRatio * this.renderScale);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = th.exposure;
@@ -210,6 +290,8 @@ export class DriftEngine3D {
     this.scene.background = new THREE.Color(th.fog);
 
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.2, 1600);
+    // Bloom só na qualidade alta: neon/faróis/chamas ganham brilho sem custo no low.
+    if (settings.quality !== "low") this.buildComposer();
     this.world = buildWorld(this.track, this.renderer, th, { wet: this.rain });
     this.scene.add(this.world.group);
 
@@ -227,9 +309,9 @@ export class DriftEngine3D {
       this.model.root.add(spot.target);
       this.headSpots.push(spot);
     }
-    // Rain streaks.
+    // Rain streaks (menos gotas no modo desempenho).
     if (this.rain) {
-      const RN = 1800;
+      const RN = settings.quality === "low" ? 900 : 1800;
       this.rainPos = new Float32Array(RN * 6);
       for (let i = 0; i < RN; i++) {
         const x = (Math.random() - 0.5) * 60, y = Math.random() * 26, z = (Math.random() - 0.5) * 60;
@@ -243,11 +325,18 @@ export class DriftEngine3D {
       this.audio.setRain(true);
     }
 
-    // Grid positions: rivals ahead, player starts 4th (like NFS).
+    // Grid positions: no online cada cliente calcula o mesmo grid a partir do
+    // roster ordenado (slot próprio + IA preenchendo até 4 carros).
     const L = this.track.length;
-    const start = pointAt(this.track, L - 30);
     const lane = 55;
-    const laneX = mode === "free" ? 0 : lane;
+    let mySlot = 0;
+    if (mode === "online" && net) {
+      const ids = [...net.roster].sort();
+      mySlot = Math.max(0, ids.indexOf(net.selfId)) % GRID_SLOTS.length;
+    }
+    const slot = mode === "free" ? ([-30, 0] as [number, number]) : GRID_SLOTS[mySlot];
+    const start = pointAt(this.track, L + slot[0]);
+    const laneX = mode === "free" ? 0 : slot[1] ?? lane;
     this.car = {
       ...makeCar(start.x + start.nx * laneX, start.y + start.ny * laneX, Math.atan2(start.ty, start.tx)),
       driftVis: 0, offRoad: false, crashCd: 0,
@@ -255,26 +344,37 @@ export class DriftEngine3D {
     };
     this.prevNearest = start.index;
     this.camYaw = this.car.angle;
-    this.playerProgress = -30;
+    this.playerProgress = slot[0];
 
-    const rnd = mulberry32((Date.now() & 0xffff) ^ 0x9e37);
-    const names = [...RIVAL_NAMES].sort(() => rnd() - 0.5).slice(0, 3);
-    // Player takes pole (front row, right lane); rivals line up beside and behind.
-    const slots: Array<[number, number]> = [[-36, -lane], [-160, -lane], [-160, lane]];
+    // Seed determinístico no online: todos os clientes veem os mesmos nomes/builds de IA.
+    const rnd = mode === "online"
+      ? mulberry32(hashString(trackDef.id))
+      : mulberry32((Date.now() & 0xffff) ^ 0x9e37);
+    const shuffled = [...RIVAL_NAMES];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
     const skills = [0.95, 0.91, 0.87].map((s) => s * trackDef.difficulty);
-    if (mode === "race") names.forEach((name, i) => {
+    const humans = mode === "online" && net ? Math.min(GRID_SLOTS.length, net.roster.length) : 1;
+    const aiCount = mode === "free" ? 0 : mode === "online" ? Math.max(0, Math.min(3, 4 - humans)) : 3;
+    for (let i = 0; i < aiCount; i++) {
+      const name = shuffled[i];
       const b = randomRivalBuild(rnd);
       const model = createCarModel(b, { plate: name.slice(0, 7) });
       model.setHeadlights(th.night || th.env === "mountain");
       model.root.rotation.order = "YXZ";
       this.scene.add(model.root);
+      const g = GRID_SLOTS[mode === "online" ? humans + i : i + 1] ?? GRID_SLOTS[3];
       this.rivals.push({
         name, color: b.color, model,
-        dist: slots[i][0], speed: 0,
-        lane: slots[i][1], laneTarget: slots[i][1], laneTimer: 4 + rnd() * 3,
-        skill: skills[i], x: 0, y: 0, angle: 0, yawVis: 0, finishedAt: null,
+        dist: g[0], speed: 0,
+        lane: g[1], laneTarget: g[1], laneTimer: 4 + rnd() * 3,
+        skill: skills[i] ?? 0.85, x: 0, y: 0, angle: 0, yawVis: 0, finishedAt: null,
+        rnd: mulberry32(hashString(trackDef.id) + i * 9973),
+        braking: false,
       });
-    });
+    }
 
     // Smoke / spark pool.
     const smokeTex = smokeTexture();
@@ -287,6 +387,36 @@ export class DriftEngine3D {
       this.puffs.push({ sprite, mat, life: 0, max: 1, vx: 0, vy: 0, vz: 0, grow: 1, alpha: 0.5, active: false });
     }
     this.sparkMat = new THREE.SpriteMaterial({ color: 0xffb347, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+
+    // Poeira/vagalumes suspensos: barato (1 draw call) e dá vida ao ar.
+    {
+      const N = 90;
+      this.ambientPos = new Float32Array(N * 3);
+      this.ambientVel = new Float32Array(N * 3);
+      for (let i = 0; i < N; i++) {
+        this.ambientPos[i * 3] = (Math.random() - 0.5) * 70;
+        this.ambientPos[i * 3 + 1] = 0.5 + Math.random() * 14;
+        this.ambientPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+        this.ambientVel[i * 3] = (Math.random() - 0.5) * 1.4;
+        this.ambientVel[i * 3 + 1] = (Math.random() - 0.3) * 0.5;
+        this.ambientVel[i * 3 + 2] = (Math.random() - 0.5) * 1.4;
+      }
+      const ag = new THREE.BufferGeometry();
+      ag.setAttribute("position", new THREE.BufferAttribute(this.ambientPos, 3));
+      const night = th.night;
+      const am = new THREE.PointsMaterial({
+        color: night ? 0xffe9a0 : 0xffffff,
+        size: night ? 0.16 : 0.1,
+        transparent: true,
+        opacity: night ? 0.7 : 0.4,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        sizeAttenuation: true,
+      });
+      this.ambient = new THREE.Points(ag, am);
+      this.ambient.frustumCulled = false;
+      this.scene.add(this.ambient);
+    }
 
     // Skid marks ring buffer.
     this.skidPos = new Float32Array(this.skidMax * 18);
@@ -345,17 +475,24 @@ export class DriftEngine3D {
     this.rainLines?.geometry.dispose();
     this.model.dispose();
     for (const r of this.rivals) r.model.dispose();
+    for (const id of [...this.remotes.keys()]) this.removePeer(id);
     for (const p of this.puffs) p.mat.dispose();
     this.sparkMat.dispose();
     this.skidGeo.dispose();
+    if (this.ambient) {
+      this.ambient.geometry.dispose();
+      (this.ambient.material as THREE.Material).dispose();
+    }
     this.world.dispose();
     this.envRT.dispose();
+    this.composer?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
 
   setPaused(p: boolean): void {
     this.paused = p;
+    this.renderDirty = true;
     if (p) this.audio.suspend();
     else this.audio.resume();
   }
@@ -380,13 +517,38 @@ export class DriftEngine3D {
   private shiftT = 0;
   private limiter = false;
   private gaugeAcc = 0;
+  /** Chama de escapamento: >0 = frames restantes para soltar faíscas. */
+  private flameT = 0;
+  /** Intensidade da chama pela peça: original não solta, titânio solta muito. */
+  private flameScale = 1;
   private static GEAR_TOP = [0.2, 0.36, 0.52, 0.68, 0.84, 1.06];
   private static GEAR_TQ = [1.18, 1.1, 1.02, 0.97, 0.93, 0.9];
 
   /** Live-apply settings that make sense mid-race. */
   setSettings(s: Settings): void {
+    const qualityChanged = s.quality !== this.settings.quality;
     this.settings = s;
     if (s.camera !== this.camMode) this.toggleCamera();
+    if (qualityChanged) {
+      const high = s.quality !== "low";
+      this.basePixelRatio = high ? Math.min(window.devicePixelRatio || 1, 1.5) : 1;
+      if (high && !this.composer) this.buildComposer();
+      if (!high && this.composer) {
+        this.composer.dispose();
+        this.bloom?.dispose();
+        this.composer = null;
+        this.bloom = null;
+      }
+      // Sombras ligam/desligam: força recompilar os materiais.
+      this.renderer.shadowMap.enabled = high;
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (!m) return;
+        for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true;
+      });
+      this.applyResolution();
+      this.renderDirty = true;
+    }
   }
 
   toggleCamera(): void {
@@ -409,6 +571,7 @@ export class DriftEngine3D {
     }
     this.gear = next;
     this.shiftT = 0.14;
+    this.flameT = (dir > 0 ? 0.18 : 0.1) * this.flameScale;
     this.audio.beep(dir > 0 ? 220 : 300, 0.05, "square", 0.06);
   }
 
@@ -421,6 +584,7 @@ export class DriftEngine3D {
     if (this.gear === 1 && this.input.throttle) rpm = Math.max(rpm, 0.32);
     if (c.wheelspin) rpm = Math.min(1.02, rpm + 0.16);
     rpm = Math.max(0.13, rpm);
+    const gearBefore = this.gear;
     if (this.settings.gearbox === "auto" && this.shiftT <= 0 && c.fwd > -5) {
       if (rpm > 0.94 && this.gear < 6 && !c.wheelspin) {
         this.gear++;
@@ -431,9 +595,14 @@ export class DriftEngine3D {
         this.shiftT = 0.12;
       }
     }
+    // Escapamento: troca pra cima = chama quente; no corte = estouro.
+    if (this.gear > gearBefore) this.flameT = 0.18 * this.flameScale;
+    else if (this.gear < gearBefore) this.flameT = 0.1 * this.flameScale;
     this.shiftT = Math.max(0, this.shiftT - dt);
     this.rpm += (rpm - this.rpm) * (1 - Math.exp(-14 * dt));
+    const limiterBefore = this.limiter;
     this.limiter = this.rpm >= 0.995;
+    if (this.limiter && !limiterBefore && this.input.throttle) this.flameT = 0.12 * this.flameScale;
     const curve = 0.78 + 0.22 * Math.sin(Math.min(1, this.rpm) * Math.PI * 0.92);
     if (this.shiftT > 0) return 0.08;
     if (this.limiter) return 0;
@@ -541,6 +710,12 @@ export class DriftEngine3D {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
+    if (this.composer) {
+      this.composer.setPixelRatio(this.basePixelRatio * this.renderScale);
+      this.composer.setSize(w, h);
+      this.bloom?.setSize(w, h);
+    }
+    this.renderDirty = true;
   }
 
   /* --------------------------------- loop --------------------------------- */
@@ -551,11 +726,29 @@ export class DriftEngine3D {
     let dt = (now - this.last) / 1000;
     this.last = now;
     if (!Number.isFinite(dt) || dt < 0) dt = 0;
+    const rawDt = dt;
     dt = Math.min(dt, 0.05);
+
+    // Resolução adaptativa: EMA do frame-time → deixa o pixel ratio cair/su bir
+    // entre 0.6× e o máximo sem nunca passar do budget de ~50 fps.
+    this.frameEma += (rawDt * 1000 - this.frameEma) * 0.06;
+    this.adaptTimer += dt;
+    if (this.adaptTimer >= 1.2) {
+      this.adaptTimer = 0;
+      let scale = this.renderScale;
+      if (this.frameEma > 20 && scale > 0.6) scale = Math.max(0.6, scale - 0.15);
+      else if (this.frameEma < 17 && scale < 1) scale = Math.min(1, scale + 0.1);
+      if (scale !== this.renderScale) {
+        this.renderScale = scale;
+        this.applyResolution();
+      }
+    }
 
     if (!this.paused) {
       if (this.phase === "countdown") {
-        this.countdownT += dt;
+        // No online a contagem é ancorada em Date.now() para todos largarem juntos.
+        if (this.net?.startAt) this.countdownT = (Date.now() - (this.net.startAt - 3000)) / 1000;
+        else this.countdownT += dt;
         const step = this.countdownT < 3 ? 3 - Math.floor(this.countdownT) : 0;
         if (step !== this.lastBeep) {
           this.lastBeep = step;
@@ -583,6 +776,7 @@ export class DriftEngine3D {
       this.updateFx(dt);
       this.updateVisuals(dt);
       this.updateCamera(dt);
+      this.updateRemotes(dt);
 
       if (this.phase === "finished" && !this.resultsSent && this.pendingResults) {
         this.finishDelay -= dt;
@@ -596,6 +790,7 @@ export class DriftEngine3D {
       if (this.hudAcc >= 1 / 15) {
         this.hudAcc = 0;
         this.emitHud();
+        this.emitNetState();
       }
       this.miniAcc += dt;
       if (this.miniAcc >= 1 / 20) {
@@ -603,8 +798,215 @@ export class DriftEngine3D {
         this.drawMinimap();
       }
     }
-    this.renderer.render(this.scene, this.camera);
+
+    if (this.paused && !this.renderDirty) return; // pausado: mantém o último quadro
+    this.renderDirty = false;
+    if (this.composer) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
   };
+
+  private applyResolution(): void {
+    const pr = this.basePixelRatio * this.renderScale;
+    this.renderer.setPixelRatio(pr);
+    this.resize();
+  }
+
+  /** Monta (ou remonta) o EffectComposer com bloom — usado no toggle de qualidade. */
+  private buildComposer(): void {
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.4, 0.85);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+    this.applyResolution();
+  }
+
+  /** Publica o próprio estado (~15 Hz, junto do HUD) para os peers. */
+  private emitNetState(): void {
+    if (!this.cb.onNetState) return;
+    const c = this.car;
+    this.cb.onNetState({
+      x: Math.round(c.x * 10) / 10,
+      y: Math.round(c.y * 10) / 10,
+      a: Math.round(c.angle * 1000) / 1000,
+      v: Math.round(c.speed * 10) / 10,
+      p: Math.round(this.playerProgress),
+      l: this.lap,
+      d: c.drifting ? 1 : 0,
+      b: this.input.brake || this.input.handbrake ? 1 : 0,
+    });
+  }
+
+  /* ------------------------------ multiplayer ------------------------------ */
+
+  /** Cria/atualiza o carro de um peer a partir do estado recebido. */
+  applyPeerState(s: NetCarState): void {
+    if (s.id === this.net?.selfId) return;
+    let r = this.remotes.get(s.id);
+    if (!r) {
+      // Estado chegou antes do roster: cria com um placeholder (o join completa depois).
+      r = this.createRemote({ id: s.id, name: `PILOTO ${s.id.slice(0, 3).toUpperCase()}`, color: "#22d3ee", build: null as unknown as CarBuild });
+    }
+    r.tx = s.x;
+    r.ty = s.y;
+    r.ta = s.a;
+    r.v = s.v;
+    r.progress = s.p;
+    r.lap = s.l;
+    r.drifting = s.d === 1;
+    r.braking = s.b === 1;
+    r.lastSeen = performance.now();
+    if (!r.firstState) {
+      // Primeiro estado: cola na posição exata (sem interpolar do spawn).
+      r.firstState = true;
+      r.x = s.x;
+      r.y = s.y;
+      r.angle = s.a;
+    }
+  }
+
+  /** Sincroniza a lista do lobby: cria carros novos, remove quem saiu. */
+  syncPeers(peers: PeerInfo[]): void {
+    if (!this.net) return;
+    const keep = new Set<string>();
+    for (const p of peers) {
+      if (p.id === this.net.selfId) continue;
+      keep.add(p.id);
+      const existing = this.remotes.get(p.id);
+      if (existing && existing.name !== p.name) {
+        // Trocou de carro/nome: reconstrói.
+        this.removePeer(p.id);
+        this.createRemote(p);
+      } else if (!existing) {
+        this.createRemote(p);
+      }
+    }
+    for (const id of [...this.remotes.keys()]) {
+      if (!keep.has(id)) this.removePeer(id);
+    }
+  }
+
+  removePeer(id: string): void {
+    const r = this.remotes.get(id);
+    if (!r) return;
+    this.scene.remove(r.model.root);
+    r.model.dispose();
+    r.tagMat.map?.dispose();
+    r.tagMat.dispose();
+    this.remotes.delete(id);
+  }
+
+  private createRemote(p: PeerInfo): Remote {
+    const build = p.build ?? ({ color: p.color } as CarBuild);
+    const model = createCarModel(build, { plate: p.name.slice(0, 7) });
+    model.setHeadlights(this.lights);
+    model.root.rotation.order = "YXZ";
+    model.root.visible = false; // fica oculto até o primeiro estado chegar
+    this.scene.add(model.root);
+
+    // Tag de nome em cima do carro (sprite com canvas).
+    const tagCanvas = document.createElement("canvas");
+    tagCanvas.width = 256;
+    tagCanvas.height = 64;
+    const g = tagCanvas.getContext("2d")!;
+    g.fillStyle = "rgba(5,8,18,0.78)";
+    g.beginPath();
+    g.roundRect(6, 10, 244, 44, 12);
+    g.fill();
+    g.strokeStyle = p.color;
+    g.lineWidth = 3;
+    g.stroke();
+    g.fillStyle = "#fff";
+    g.font = "700 30px Orbitron, Arial Black, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(p.name.slice(0, 10).toUpperCase(), 128, 33, 230);
+    const tagTex = new THREE.CanvasTexture(tagCanvas);
+    tagTex.colorSpace = THREE.SRGBColorSpace;
+    const tagMat = new THREE.SpriteMaterial({ map: tagTex, transparent: true, depthWrite: false });
+    const tag = new THREE.Sprite(tagMat);
+    tag.scale.set(2.4, 0.6, 1);
+    tag.position.set(0, 2.1, 0);
+    model.root.add(tag);
+
+    const start = pointAt(this.track, this.track.length - 30);
+    const remote: Remote = {
+      id: p.id,
+      name: p.name,
+      color: p.color,
+      model,
+      tag,
+      tagMat,
+      x: start.x, y: start.y, angle: 0,
+      tx: start.x, ty: start.y, ta: 0,
+      v: 0, progress: -30, lap: 1,
+      drifting: false, braking: false,
+      nearIdx: start.index,
+      lastSeen: 0,
+      firstState: false,
+    };
+    this.remotes.set(p.id, remote);
+    return remote;
+  }
+
+  /** Interpola e desenha os carros remotos; roda a cada frame. */
+  private updateRemotes(dt: number): void {
+    const now = performance.now();
+    for (const r of this.remotes.values()) {
+      if (!r.firstState) continue;
+      // Interpolação exponencial rumo ao último estado (completa ~100 ms de jitter).
+      const k = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
+      r.x += (r.tx - r.x) * k;
+      r.y += (r.ty - r.y) * k;
+      r.angle += wrapPi(r.ta - r.angle) * k;
+
+      const near = nearestOnTrack(this.track, r.x, r.y, r.nearIdx);
+      r.nearIdx = near.index;
+      const m = r.model;
+      m.root.visible = true;
+      m.root.position.set(r.x * S, near.sample.h, r.y * S);
+      m.root.rotation.y = -r.angle;
+      m.root.rotation.z = Math.atan(near.sample.grade);
+      for (const w of m.wheels) {
+        w.spin.rotation.z -= (r.v * S * dt) / m.wheelRadius;
+      }
+      m.setBraking(r.braking);
+      m.setSteering(0);
+
+      // Fumaça quando o peer está de drift.
+      if (r.drifting && r.v > 90 && Math.random() < dt * 14) {
+        const hx = Math.cos(r.angle), hy = Math.sin(r.angle);
+        this.spawnPuff(
+          (r.x - hx * 13) * S, 0.35 + near.sample.h, (r.y - hy * 13) * S,
+          0, 0.7, 0, 0.9, 0.3, 0.9,
+        );
+      }
+
+      // Colisão unidirecional: só empurra o carro local (o remoto é autoritativo na rede).
+      const c = this.car;
+      const dx = c.x - r.x, dy = c.y - r.y;
+      const d = Math.hypot(dx, dy);
+      if (d < CAR_RADIUS * 2 && d > 0.001 && this.phase !== "countdown") {
+        const nx = dx / d, ny = dy / d;
+        const overlap = CAR_RADIUS * 2 - d;
+        c.x += nx * overlap * 0.6;
+        c.y += ny * overlap * 0.6;
+        const vn = c.vx * nx + c.vy * ny;
+        if (vn < 0) {
+          c.vx -= nx * vn * 1.2;
+          c.vy -= ny * vn * 1.2;
+          if (-vn > 150 && c.crashCd <= 0) {
+            c.crashCd = 0.4;
+            this.crash(-vn * 0.7, (c.x + r.x) / 2, (c.y + r.y) / 2);
+          }
+        }
+      }
+
+      // Some se o peer sumir da rede (timeout do NetClient já dispara onPeerLeft,
+      // mas uma folga extra evita carros fantasma com lag).
+      if (now - r.lastSeen > 12000) r.model.root.visible = false;
+    }
+  }
 
   /* -------------------------------- physics ------------------------------- */
 
@@ -645,7 +1047,8 @@ export class DriftEngine3D {
       stepCar(c, input, st, { grip: grip * (this.rain && def.surface === "asphalt" ? 0.86 : 1), drag, slopeAccel, steerMul: STEER_MUL[this.settings.steering], driveMul }, dt);
     }
 
-    // Barrier collision.
+    // Barrier collision — raspagem: absorve a velocidade normal sem “quicar”
+    // o carro de volta pro meio da pista (menos efeito mola no guarda-rail).
     const wallLat = half + def.runoff - CAR_HALF_W;
     const n2 = nearestOnTrack(this.track, c.x, c.y, c.nearIdx);
     if (Math.abs(n2.lateral) > wallLat) {
@@ -656,15 +1059,17 @@ export class DriftEngine3D {
       c.y -= ny * pen;
       const vn = c.vx * nx + c.vy * ny;
       if (vn > 0) {
-        c.vx -= nx * vn * 1.18;
-        c.vy -= ny * vn * 1.18;
-        const f = Math.exp(-0.6 * dt);
+        // 0.95 em vez de 1.18: mata a componente normal (quase) em vez de devolver.
+        c.vx -= nx * vn * 0.95;
+        c.vy -= ny * vn * 0.95;
+        // Atrito tangencial enquanto encosta: desliza ao longo do rail.
+        const f = Math.exp(-1.4 * dt);
         c.vx *= f;
         c.vy *= f;
-        c.yaw *= vn > 80 ? 0.6 : 0.92;
-        if (vn > 120 && c.crashCd <= 0) {
+        c.yaw *= vn > 80 ? 0.75 : 0.96;
+        if (vn > 150 && c.crashCd <= 0) {
           c.crashCd = 0.45;
-          this.crash(vn * 1.3, c.x + nx * 18, c.y + ny * 18);
+          this.crash(vn * 1.2, c.x + nx * 18, c.y + ny * 18);
         } else if (vn > 40 && Math.random() < dt * 30) {
           this.spawnSpark(c.x + nx * 14, c.y + ny * 14, 2);
         }
@@ -745,10 +1150,17 @@ export class DriftEngine3D {
     this.finishDelay = 2.4;
     if (this.chain.active) this.bankChain(false);
     const L = this.track.length;
-    const ahead = this.mode === "free" ? 0 : this.rivals.filter((r) => r.dist >= TOTAL_LAPS * L).length;
+    const remoteList = [...this.remotes.values()].filter((r) => r.firstState);
+    const finishedRemote = (d: number) => d >= TOTAL_LAPS * L;
+    const ahead = this.mode === "free"
+      ? 0
+      : this.rivals.filter((r) => r.dist >= TOTAL_LAPS * L).length + remoteList.filter((r) => finishedRemote(r.progress)).length;
     this.finishPosition = ahead + 1;
     this.playerProgress = TOTAL_LAPS * L;
-    const order = [...this.rivals.map((r) => ({ name: r.name, color: r.color, isPlayer: false, d: r.dist }))];
+    const order = [
+      ...this.rivals.map((r) => ({ name: r.name, color: r.color, isPlayer: false, d: r.dist })),
+      ...remoteList.map((r) => ({ name: r.name, color: r.color, isPlayer: false, d: r.progress })),
+    ];
     order.push({ name: "VOCÊ", color: "#22d3ee", isPlayer: true, d: TOTAL_LAPS * L - 0.5 + (ahead === 0 ? 1e6 : 0) });
     order.sort((a, b) => b.d - a.d);
     // Keep the player in the computed slot.
@@ -766,7 +1178,7 @@ export class DriftEngine3D {
       laps: [...this.laps],
       rank: rankForScore(this.track.def, this.bankedScore),
       position: this.finishPosition,
-      racers: this.rivals.length + 1,
+      racers: this.rivals.length + remoteList.length + 1,
       standings: final.map(({ name, color, isPlayer }) => ({ name, color, isPlayer })),
     };
     this.audio.beep(1046, 0.42, "square", 0.15);
@@ -840,17 +1252,23 @@ export class DriftEngine3D {
       if (racing && dt > 0) {
         const gap = r.dist - this.playerProgress;
         const rubber = clamp(1 - (gap / 5000) * 0.12, 0.9, 1.08);
-        const target = this.track.aiSpeed[p.index] * r.skill * rubber;
-        const a = r.speed < target ? 70 * r.skill : -150;
+        // Olhada à frente: freia antes da curva em vez de esperar chegar nela.
+        const look = pointAt(this.track, r.dist + 150 + r.speed * 0.45);
+        const nowTarget = this.track.aiSpeed[p.index] * r.skill;
+        const aheadTarget = this.track.aiSpeed[look.index] * r.skill * 1.12;
+        const target = Math.min(nowTarget, aheadTarget) * rubber;
+        const a = r.speed < target ? 70 * r.skill : -175;
         r.speed = Math.max(0, r.speed + a * dt);
         if (a < 0 && r.speed < target) r.speed = target;
+        r.braking = r.speed - target > 10;
         r.dist += r.speed * dt;
         if (r.finishedAt == null && r.dist >= TOTAL_LAPS * L) r.finishedAt = this.raceClock;
 
+        // Vagar de faixa com RNG próprio (determinístico entre clientes no online).
         r.laneTimer -= dt;
         if (r.laneTimer <= 0) {
-          r.laneTimer = 3 + Math.random() * 4;
-          r.laneTarget = (Math.random() * 2 - 1) * (half - 30);
+          r.laneTimer = 3 + r.rnd() * 4;
+          r.laneTarget = (r.rnd() * 2 - 1) * (half - 30);
         }
         // Hug the inside of corners a little.
         const inside = clamp(p.k * 9000, -1, 1) * (half - 35);
@@ -863,7 +1281,7 @@ export class DriftEngine3D {
       r.angle = Math.atan2(p.ty, p.tx) + r.yawVis;
     }
 
-    // Rival vs rival: avoid stacking.
+    // Rival vs rival: avoid stacking (and look for a gap to pass).
     for (let i = 0; i < this.rivals.length; i++) {
       for (let j = 0; j < this.rivals.length; j++) {
         if (i === j) continue;
@@ -872,6 +1290,7 @@ export class DriftEngine3D {
         if (d > 0 && d < 55 && Math.abs(a.lane - b.lane) < 34) {
           a.speed = Math.min(a.speed, b.speed * 0.985);
           a.laneTarget = b.lane > 0 ? b.lane - 50 : b.lane + 50;
+          a.braking = true;
         }
       }
     }
@@ -929,6 +1348,26 @@ export class DriftEngine3D {
     p.sprite.material = p.mat;
     p.sprite.position.set(x, y, z);
     p.sprite.scale.setScalar(size);
+    p.sprite.visible = true;
+  }
+
+  /** Faísca quente saindo do escapamento (jogada pra trás, com gravidade). */
+  private spawnExhaustFlame(x: number, y: number): void {
+    const p = this.puffs[this.puffCursor];
+    this.puffCursor = (this.puffCursor + 1) % this.puffs.length;
+    const back = 6 + Math.random() * 10;
+    const hx = Math.cos(this.car.angle), hy = Math.sin(this.car.angle);
+    p.active = true;
+    p.life = 0;
+    p.max = 0.18 + Math.random() * 0.14;
+    p.vx = -hx * back + (Math.random() - 0.5) * 3;
+    p.vz = -hy * back + (Math.random() - 0.5) * 3;
+    p.vy = 1 + Math.random() * 2;
+    p.grow = 0.4;
+    p.alpha = 1;
+    p.sprite.material = this.sparkMat;
+    p.sprite.position.set(x * S, 0.42 + this.carH, y * S);
+    p.sprite.scale.setScalar(0.3 + Math.random() * 0.2);
     p.sprite.visible = true;
   }
 
@@ -1008,6 +1447,18 @@ export class DriftEngine3D {
       if (Math.abs(r.yawVis) > 0.22 && Math.random() < dt * 16) {
         const rh = Math.cos(r.angle), rs = Math.sin(r.angle);
         this.spawnPuff((r.x - rh * 13) * S, 0.35 + pointAt(this.track, r.dist).h, (r.y - rs * 13) * S, 0, 0.8, 0, 1.0, 0.3, 1.0);
+      }
+    }
+
+    // Chama de escapamento (troca/corte): faíscas laranja saindo do tubo traseiro.
+    if (this.flameT > 0) {
+      this.flameT -= dt;
+      const hx2 = Math.cos(c.angle), hy2 = Math.sin(c.angle);
+      const ex = c.x - hx2 * 19 + hy2 * 4.5; // tubo traseiro, lado direito
+      const ey = c.y - hy2 * 19 - hx2 * 4.5;
+      if (Math.random() < dt * 90) {
+        this.spawnExhaustFlame(ex, ey);
+        if (Math.random() < 0.4) this.spawnExhaustFlame(ex, ey);
       }
     }
 
@@ -1133,13 +1584,34 @@ export class DriftEngine3D {
         w.spin.rotation.z -= (r.speed * S * dt) / r.model.wheelRadius;
         if (w.front) w.pivot.rotation.y = r.yawVis * 0.6;
       }
-      r.model.setBraking(false);
+      r.model.setBraking(r.braking);
     }
 
     const sun = this.world.sun;
     const d = this.track.def.theme.sunDir;
     sun.target.position.set(c.x * S, this.carH, c.y * S);
     sun.position.set(c.x * S + d[0] * 60, this.carH + d[1] * 60, c.y * S + d[2] * 60);
+
+    // Poeira/vagalumes: derivam devagar e dão a volta em volta da câmera.
+    if (this.ambient && this.ambientPos && this.ambientVel && dt > 0) {
+      const P = this.ambientPos;
+      const V = this.ambientVel;
+      const cam = this.camera.position;
+      const t = this.sessionTime;
+      for (let i = 0; i < P.length; i += 3) {
+        P[i] += (V[i] + Math.sin(t * 0.6 + i) * 0.3) * dt;
+        P[i + 1] += (V[i + 1] + Math.cos(t * 0.4 + i) * 0.15) * dt;
+        P[i + 2] += (V[i + 2] + Math.cos(t * 0.5 + i) * 0.3) * dt;
+        if (P[i + 1] < 0.3) P[i + 1] = 14;
+        if (P[i + 1] > 15) P[i + 1] = 0.4;
+        // Wrap em volta da câmera (mantém tudo perto, sem crescer o buffer).
+        if (P[i] - cam.x > 35) P[i] -= 70;
+        else if (P[i] - cam.x < -35) P[i] += 70;
+        if (P[i + 2] - cam.z > 35) P[i + 2] -= 70;
+        else if (P[i + 2] - cam.z < -35) P[i + 2] += 70;
+      }
+      (this.ambient.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+    }
   }
 
   private updateCamera(dt: number): void {
@@ -1162,6 +1634,26 @@ export class DriftEngine3D {
     if (this.camera.near !== 0.2) {
       this.camera.near = 0.2;
       this.camera.updateProjectionMatrix();
+    }
+    // Cinematografia na contagem: órbita baixa ao redor do carro que “encaixa”
+    // exatamente na perseguicao quando o sinal verde acende.
+    if (this.phase === "countdown") {
+      const t = clamp(this.countdownT / 3, 0, 1);
+      const ease = 1 - (1 - t) * (1 - t);
+      const a = this.car.angle - Math.PI * 0.85 + ease * Math.PI * 0.85;
+      const dist = 10.5 - ease * 2.9;
+      const height = 1.6 + ease * 1.15;
+      const cx = c.x * S, cz = c.y * S;
+      this.camYaw = a;
+      this.camPos.set(cx - Math.cos(a) * dist, height + this.carH, cz - Math.sin(a) * dist);
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(cx, 1.0 + this.carH, cz);
+      const fov = 55 + ease * 5;
+      if (Math.abs(this.camera.fov - fov) > 0.05) {
+        this.camera.fov = fov;
+        this.camera.updateProjectionMatrix();
+      }
+      return;
     }
     const velA = Math.atan2(c.vy, c.vx);
     const blend = clamp((c.speed - 40) / 80, 0, 1) * (c.fwd > 0 ? 0.62 : 0);
@@ -1193,8 +1685,10 @@ export class DriftEngine3D {
   /* ---------------------------------- hud ---------------------------------- */
 
   private standings(): Standing[] {
+    const remotes = [...this.remotes.values()].filter((r) => r.firstState);
     const list = [
       ...this.rivals.map((r) => ({ name: r.name, color: r.color, isPlayer: false, d: r.dist })),
+      ...remotes.map((r) => ({ name: r.name, color: r.color, isPlayer: false, d: r.progress })),
       { name: "VOCÊ", color: "#22d3ee", isPlayer: true, d: this.playerProgress },
     ].sort((a, b) => b.d - a.d);
     const leader = list[0].d;
@@ -1227,7 +1721,7 @@ export class DriftEngine3D {
       lapTime: this.phase === "countdown" ? 0 : Math.max(0, this.raceClock - this.lapStart),
       bestLap: this.bestLap,
       position,
-      racers: this.rivals.length + 1,
+      racers: this.rivals.length + this.remotes.size + 1,
       standings,
       wrongWay: this.wrongWay,
       offRoad: c.offRoad && this.track.def.surface === "asphalt" && this.phase === "racing",
@@ -1283,6 +1777,16 @@ export class DriftEngine3D {
       g.fillStyle = "#ff4d5e";
       g.beginPath();
       g.arc(r.x, r.y, 90, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (const r of this.remotes.values()) {
+      if (!r.firstState) continue;
+      g.fillStyle = r.color;
+      g.strokeStyle = "#000";
+      g.lineWidth = 24;
+      g.beginPath();
+      g.arc(r.x, r.y, 80, 0, Math.PI * 2);
+      g.stroke();
       g.fill();
     }
     g.restore();

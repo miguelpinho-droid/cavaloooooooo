@@ -39,6 +39,7 @@ export const CATEGORIES: Array<{ id: PartCategory; label: string; short: string;
   { id: "suspension", label: "Suspensão", short: "Susp.", group: "perf" },
   { id: "angle", label: "Kit de Ângulo", short: "Ângulo", group: "perf" },
   { id: "brakes", label: "Freios", short: "Freios", group: "perf" },
+  { id: "exhaust", label: "Escapamento", short: "Escape", group: "perf" },
   { id: "spoiler", label: "Aerofólio", short: "Aero", group: "visual" },
   { id: "bodykit", label: "Kit de Carroceria", short: "Kit", group: "visual" },
   { id: "rims", label: "Rodas", short: "Rodas", group: "visual" },
@@ -171,6 +172,27 @@ export const PARTS: PartDef[] = [
     apply: (s) => { s.handbrake = 0.14; s.brake *= 1.1; s.driftBonus += 0.05; },
   },
 
+  /* ------------------------------- exhaust ------------------------------- */
+  { id: "exhaust:stock", category: "exhaust", name: "Escape Original", desc: "Túnel de fábrica, silencioso e pesado.", price: 0, visual: { type: "stock" } },
+  {
+    id: "exhaust:sport", category: "exhaust", name: "Escape Esportivo Inox", tag: "POTÊNCIA",
+    desc: "Tubo direto em aço inox: resposta mais rápida e ronco encorpado.", price: 1800,
+    apply: (s) => { s.torque *= 1.04; s.power *= 1.02; },
+    visual: { type: "sport" },
+  },
+  {
+    id: "exhaust:race", category: "exhaust", name: "Escape Corrida 3\" (Backfire)", tag: "POTÊNCIA",
+    desc: "Sem catalisador e sem silenciador: solta chama nas trocas e no corte.", price: 4200,
+    apply: (s) => { s.torque *= 1.06; s.power *= 1.04; s.drag *= 0.99; },
+    visual: { type: "race" },
+  },
+  {
+    id: "exhaust:titanium", category: "exhaust", name: "Escape Titânio Quad Ponteiras", tag: "POTÊNCIA",
+    desc: "Fluxo máximo, queima azul no titânio. O mais leve e o mais barulhento.", price: 7800,
+    apply: (s) => { s.torque *= 1.08; s.power *= 1.06; s.drag *= 0.98; s.weight *= 0.985; },
+    visual: { type: "titanium" },
+  },
+
   /* ------------------------------- spoiler ------------------------------- */
   { id: "spoiler:none", category: "spoiler", name: "Asa de Fábrica GT-R", desc: "A asa original sobre o porta-malas, igual à do R32.", price: 0, visual: { type: "none" } },
   {
@@ -180,16 +202,34 @@ export const PARTS: PartDef[] = [
     visual: { type: "ducktail" },
   },
   {
+    id: "spoiler:lip", category: "spoiler", name: "Lip Traseiro", tag: "VISUAL",
+    desc: "Pequeno lip colado no porta-malas. Discreto, quase sem arrasto.", price: 1100,
+    apply: (s) => { s.downforce += 0.02; },
+    visual: { type: "lip" },
+  },
+  {
     id: "spoiler:gt", category: "spoiler", name: "Asa GT de Carbono", tag: "GRIP",
     desc: "Downforce em alta: mais grip traseiro, porém mais arrasto.", price: 3500,
     apply: (s) => { s.downforce += 0.12; s.drag *= 1.04; },
     visual: { type: "gt" },
   },
   {
+    id: "spoiler:gt2", category: "spoiler", name: "Asa GT Biplano", tag: "GRIP",
+    desc: "Dois planos empilhados: downforce pesado pra alta velocidade.", price: 5200,
+    apply: (s) => { s.downforce += 0.17; s.drag *= 1.07; },
+    visual: { type: "gt2" },
+  },
+  {
     id: "spoiler:drift", category: "spoiler", name: "Asa Drift Swan-Neck", tag: "DRIFT",
     desc: "Asa gigante: estabiliza a traseira e impressiona os jurados.", price: 4500,
     apply: (s) => { s.downforce += 0.07; s.driftBonus += 0.1; },
     visual: { type: "swan" },
+  },
+  {
+    id: "spoiler:ta", category: "spoiler", name: "Asa Time Attack", tag: "GRIP",
+    desc: "Asa alta com flipes gigantes e montantes duplos: pressão máxima.", price: 6400,
+    apply: (s) => { s.downforce += 0.15; s.drag *= 1.05; s.driftBonus += 0.05; },
+    visual: { type: "ta" },
   },
 
   /* ------------------------------- bodykit ------------------------------- */
@@ -256,6 +296,7 @@ export const DEFAULT_BUILD: CarBuild = {
   rims: "rims:stock",
   neon: "neon:none",
   color: "#4b5059",
+  exhaust: "exhaust:stock",
 };
 
 export const STOCK_PARTS = PARTS.filter((p) => p.price === 0).map((p) => p.id);
@@ -266,8 +307,15 @@ export function getPart(id: string): PartDef {
   return PARTS.find((p) => p.id === id) ?? PARTS[0];
 }
 
+/** Id da peça original de cada categoria (fallback p/ saves antigos sem a categoria). */
+const STOCK_ID: Record<PartCategory, string> = {
+  engine: "engine:stock", gearbox: "gearbox:stock", diff: "diff:open", weight: "weight:stock",
+  tires: "tires:stock", suspension: "suspension:stock", angle: "angle:stock", brakes: "brakes:stock",
+  exhaust: "exhaust:stock", spoiler: "spoiler:none", bodykit: "bodykit:stock", rims: "rims:stock", neon: "neon:none",
+};
+
 export function partsFor(build: CarBuild): PartDef[] {
-  return CATS.map((c) => getPart(build[c]));
+  return CATS.map((c) => getPart(build[c] ?? STOCK_ID[c]));
 }
 
 export function computeStats(build: CarBuild): CarStats {
@@ -339,6 +387,7 @@ export function randomRivalBuild(rnd: () => number): CarBuild {
     bodykit: pick(["bodykit:street", "bodykit:drift", "bodykit:stock"]),
     rims: pick(byCat("rims")),
     neon: pick(byCat("neon")),
+    exhaust: pick(byCat("exhaust")),
     color: pick(PAINTS).value,
   };
 }

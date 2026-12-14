@@ -32,6 +32,10 @@ function serveEntryAtRoot(): Plugin {
 export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss(), viteSingleFile(), serveEntryAtRoot()],
+  // Dev server atrás do proxy de preview do Arena (host dinâmico *.e2b.app).
+  server: {
+    allowedHosts: true,
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

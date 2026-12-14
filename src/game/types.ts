@@ -74,12 +74,15 @@ export type PartCategory =
   | "suspension"
   | "angle"
   | "brakes"
+  | "exhaust"
   | "spoiler"
   | "bodykit"
   | "rims"
   | "neon";
 
-export type GameMode = "race" | "free";
+export type GameMode = "race" | "free" | "online";
+
+export type PaintFinish = "gloss" | "matte" | "metallic" | "pearl" | "chrome";
 
 export interface CarBuild {
   engine: string;
@@ -95,6 +98,10 @@ export interface CarBuild {
   rims: string;
   neon: string;
   color: string;
+  /** Pintura: acabamento (opcional para saves antigos). */
+  finish?: PaintFinish;
+  /** Escapamento (opcional para saves antigos — cai no original). */
+  exhaust?: string;
 }
 
 /** Physics parameters (px units, 1px = 0.1 m; forces are per-unit-mass accelerations). */
@@ -133,6 +140,27 @@ export interface Standing {
   color: string;
   isPlayer: boolean;
   gap: number | null;
+}
+
+/** Estado compacto publicado na rede (metros/px do jogo). */
+export interface NetCarState {
+  id: string;
+  x: number;
+  y: number;
+  a: number;
+  v: number;
+  p: number;
+  l: number;
+  d: 0 | 1;
+  b: 0 | 1;
+}
+
+/** Informação de um jogador remoto na sala. */
+export interface PeerInfo {
+  id: string;
+  name: string;
+  color: string;
+  build: CarBuild;
 }
 
 export interface Toast {

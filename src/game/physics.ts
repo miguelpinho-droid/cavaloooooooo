@@ -101,10 +101,11 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   const uf = Math.max(40, u);
   const gripSteer = Math.min(0.55 / (1 + Math.max(0, u) / 300), Math.atan((WHEELBASE * 200) / (uf * uf)) + 0.1) * (0.85 + 0.15 * sm);
   // Extra steering while sliding is capped: the angle kit adds countersteer range, not over-rotation.
-  const inputMax = gripSteer + (Math.min(st.steerLock * 0.55, 0.38) - gripSteer) * sliding;
-  let target = c.steerIn * inputMax + (u > 35 ? beta * 0.85 : 0);
+  // (Cap um pouco maior + resposta mais rápida = carro menos “duro” pra corrigir o drift.)
+  const inputMax = gripSteer + (Math.min(st.steerLock * 0.58, 0.44) - gripSteer) * sliding;
+  let target = c.steerIn * inputMax + (u > 35 ? beta * 0.92 : 0);
   target = clamp(target, -st.steerLock, st.steerLock);
-  const rate = 8 + sliding * 5;
+  const rate = 10 + sliding * 6;
   c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
 
   /* ------------------------- loads & grip limits ---------------------- */
@@ -134,9 +135,11 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   if (u > 5) brake += 48 * c.hb;
 
   // Smooth traction circle: the rear never loses all side grip at once (no snap).
+  // Piso de agarre traseiro um pouco maior: segura a linha do drift sem “lavar”
+  // o carro pro guarda-rail, mas continua permitindo o ângulo.
   c.wheelspin = drive > fMaxR * 1.0;
   const fxRear = Math.min(drive, fMaxR * 0.95);
-  const latCapR = Math.max(fMaxR * 0.42, Math.sqrt(Math.max(0, fMaxR * fMaxR - fxRear * fxRear)));
+  const latCapR = Math.max(fMaxR * 0.48, Math.sqrt(Math.max(0, fMaxR * fMaxR - fxRear * fxRear)));
   const latCapF = Math.sqrt(Math.max(fMaxF * fMaxF * 0.15, fMaxF * fMaxF - (brake * 0.55) ** 2));
   const resist = st.drag * u * Math.abs(u) + 6 * Math.sign(u) + surf.drag * u;
   const brakeDir = u > 0 ? 1 : 0;

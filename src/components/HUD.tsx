@@ -88,10 +88,21 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
   const ordinal = `${hud.position}º`;
   return (
     <div className="pointer-events-none absolute inset-0 z-10 select-none">
+      {/* Speed lines — riscos radiais que intensificam com a velocidade */}
+      {hud.speedKmh > 115 && (
+        <div
+          className="absolute inset-0 overflow-hidden"
+          style={{ opacity: Math.min(0.75, (hud.speedKmh - 115) / 90) }}
+          aria-hidden
+        >
+          <div className="speed-lines absolute inset-[-50%]" />
+        </div>
+      )}
+
       {/* Laps panel (top-left) */}
       <div className={cn(panel, "absolute left-3 top-3 w-[min(46vw,230px)] px-3 py-2 md:left-5 md:top-5 md:px-4 md:py-3 [@media(max-height:520px)]:w-[190px] [@media(max-height:520px)]:py-1.5")}>
         <div className="flex items-end gap-1.5">
-          <span className="font-num font-display text-4xl font-black italic leading-none text-white md:text-5xl">{hud.lap}</span>
+          <span key={hud.lap} className="anim-pop font-num font-display text-4xl font-black italic leading-none text-white md:text-5xl">{hud.lap}</span>
           {!free && <span className="font-display text-xl font-black italic text-sky-300 md:text-2xl">/{hud.totalLaps}</span>}
           <span className="mb-1 ml-1 font-display text-xs font-bold italic tracking-wider text-sky-200 md:text-sm">{free ? "Volta · Livre" : "Voltas"}</span>
         </div>
@@ -124,7 +135,7 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
       ) : (
       <div className={cn(panel, "absolute right-3 top-3 w-[min(44vw,230px)] px-3 py-2 md:right-5 md:top-5 md:px-4 md:py-3 [@media(max-height:520px)]:w-[170px] [@media(max-height:520px)]:py-1.5")}>
         <div className="flex items-end justify-end gap-1">
-          <span className="font-display text-4xl font-black italic leading-none text-white md:text-5xl">{ordinal}</span>
+          <span key={hud.position} className="anim-pop font-display text-4xl font-black italic leading-none text-white md:text-5xl">{ordinal}</span>
           <span className="font-display text-lg font-black italic text-sky-300 md:text-xl">/{hud.racers}</span>
         </div>
         <div className="mt-1.5 hidden space-y-0.5 sm:block [@media(max-height:520px)]:!hidden">

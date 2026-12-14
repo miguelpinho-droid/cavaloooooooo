@@ -199,7 +199,7 @@ export function ResultsOverlay({ results, isNewBest, earned, onRestart, onMenu, 
             {meta.label}
           </div>
 
-          {results.mode === "race" && <div className="mt-4 rounded-2xl border border-white/10 bg-black/25 p-3 text-left">
+          {results.mode !== "free" && <div className="mt-4 rounded-2xl border border-white/10 bg-black/25 p-3 text-left">
             <div className="mb-2 flex items-end justify-between">
               <span className="text-[10px] font-black tracking-[0.3em] text-white/50">CHEGADA</span>
               <span className={cn("font-display text-2xl font-black italic", results.position === 1 ? "text-amber-300" : "text-white")}>
@@ -207,7 +207,11 @@ export function ResultsOverlay({ results, isNewBest, earned, onRestart, onMenu, 
               </span>
             </div>
             {results.standings.map((s, i) => (
-              <div key={s.name} className={cn("flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-bold", s.isPlayer ? "bg-sky-500/25 text-white" : "text-white/70")}>
+              <div
+                key={s.name}
+                className={cn("anim-fade-up flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-bold", s.isPlayer ? "bg-sky-500/25 text-white" : "text-white/70")}
+                style={{ animationDelay: `${i * 0.07}s` }}
+              >
                 <span className="w-5 font-display text-xs text-white/50">{i + 1}º</span>
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
                 {s.name}
@@ -215,13 +219,13 @@ export function ResultsOverlay({ results, isNewBest, earned, onRestart, onMenu, 
             ))}
           </div>}
 
-          <div className="mt-3 rounded-2xl border border-amber-300/30 bg-gradient-to-r from-amber-400/15 to-transparent p-3 text-left">
-            {results.mode === "race" && <div className="flex justify-between text-sm font-bold text-white/70"><span>Prêmio da posição</span><span className="font-num">$ {earned.prize.toLocaleString("pt-BR")}</span></div>}
+          <div className="anim-fade-up mt-3 rounded-2xl border border-amber-300/30 bg-gradient-to-r from-amber-400/15 to-transparent p-3 text-left" style={{ animationDelay: "0.25s" }}>
+            {results.mode !== "free" && <div className="flex justify-between text-sm font-bold text-white/70"><span>Prêmio da posição</span><span className="font-num">$ {earned.prize.toLocaleString("pt-BR")}</span></div>}
             <div className="flex justify-between text-sm font-bold text-white/70"><span>Bônus de estilo (drift)</span><span className="font-num">$ {earned.style.toLocaleString("pt-BR")}</span></div>
             <div className="mt-1 flex justify-between border-t border-white/10 pt-1 font-display text-lg font-black text-amber-300"><span>CRÉDITOS</span><span className="font-num">+$ {(earned.prize + earned.style).toLocaleString("pt-BR")}</span></div>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-2.5 md:gap-3">
+          <div className="anim-fade-up mt-5 grid grid-cols-2 gap-2.5 md:gap-3" style={{ animationDelay: "0.35s" }}>
             <Stat
               icon={<Zap className="h-4 w-4 text-cyan-300" />}
               label="ESTILO"

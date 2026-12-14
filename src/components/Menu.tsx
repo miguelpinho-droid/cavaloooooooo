@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Check, ChevronRight, Coins, Gauge, HelpCircle, Infinity as InfinityIcon, MoveVertical, Route, Settings as SettingsIcon, Target, Trophy, Wrench, X } from "lucide-react";
+import { Check, ChevronRight, Coins, Gamepad2, Gauge, HelpCircle, Infinity as InfinityIcon, MoveVertical, Route, Settings as SettingsIcon, Target, Trophy, Wrench, X } from "lucide-react";
 import canyonImg from "../assets/tracks/canyon.jpg";
 import driftparkImg from "../assets/tracks/driftpark.jpg";
 import serraImg from "../assets/tracks/serra.jpg";
@@ -23,12 +23,13 @@ interface MenuProps {
   onSelectTrack: (id: string) => void;
   onGarage: () => void;
   onStart: (mode: GameMode) => void;
+  onMultiplayer: () => void;
   onSettings: () => void;
 }
 
 const glass = "rounded-3xl bg-[#070a14]/70 ring-1 ring-white/10 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl";
 
-export function Menu({ trackId, save, onSelectTrack, onGarage, onStart, onSettings }: MenuProps) {
+export function Menu({ trackId, save, onSelectTrack, onGarage, onStart, onMultiplayer, onSettings }: MenuProps) {
   const [help, setHelp] = useState(false);
   const selected = TRACKS.find((t) => t.id === trackId) ?? TRACKS[0];
   const meta = useMemo(() => {
@@ -136,6 +137,7 @@ export function Menu({ trackId, save, onSelectTrack, onGarage, onStart, onSettin
 
             <div className="anim-fade-up flex flex-col gap-2.5" style={{ animationDelay: "0.12s" }}>
               <Action onClick={() => onStart("race")} primary icon={<Trophy className="h-6 w-6" />} title="CORRIDA" sub="3 rivais · 3 voltas · prêmio em créditos" />
+              <Action onClick={onMultiplayer} online icon={<Gamepad2 className="h-5 w-5" />} title="MULTIPLAYER" sub="Sala grátis com código · até 8" compact />
               <div className="grid grid-cols-2 gap-2.5">
                 <Action onClick={() => onStart("free")} compact icon={<InfinityIcon className="h-5 w-5" />} title="MODO LIVRE" sub="Treino sem limite" />
                 <Action onClick={onGarage} compact icon={<Wrench className="h-5 w-5" />} title="GARAGEM" sub="Peças e pintura" />
@@ -203,7 +205,7 @@ function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: s
   );
 }
 
-function Action({ onClick, icon, title, sub, primary, compact }: { onClick: () => void; icon: ReactNode; title: string; sub: string; primary?: boolean; compact?: boolean }) {
+function Action({ onClick, icon, title, sub, primary, online, compact }: { onClick: () => void; icon: ReactNode; title: string; sub: string; primary?: boolean; online?: boolean; compact?: boolean }) {
   return (
     <button
       type="button"
@@ -213,15 +215,18 @@ function Action({ onClick, icon, title, sub, primary, compact }: { onClick: () =
         compact ? "gap-3 px-4 py-3.5" : "gap-4 px-5 py-4",
         primary
           ? "btn-shine bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-[0_14px_40px_-12px_rgba(244,63,94,0.8)] hover:brightness-110"
-          : "bg-[#070a14]/70 text-white ring-1 ring-white/12 backdrop-blur-xl hover:bg-white/10 hover:ring-white/25",
+          : online
+            ? "bg-gradient-to-r from-emerald-500/15 to-cyan-500/10 text-white ring-1 ring-emerald-400/40 backdrop-blur-xl hover:ring-emerald-300/70 hover:from-emerald-500/25"
+            : "bg-[#070a14]/70 text-white ring-1 ring-white/12 backdrop-blur-xl hover:bg-white/10 hover:ring-white/25",
       )}
     >
-      <span className={cn("relative flex shrink-0 items-center justify-center rounded-xl", compact ? "h-9 w-9" : "h-11 w-11", primary ? "bg-white/20" : "bg-white/10 text-sky-300")}>{icon}</span>
+      <span className={cn("relative flex shrink-0 items-center justify-center rounded-xl", compact ? "h-9 w-9" : "h-11 w-11", primary ? "bg-white/20" : online ? "bg-emerald-400/20 text-emerald-300" : "bg-white/10 text-sky-300")}>{icon}</span>
       <span className="relative min-w-0 flex-1">
         <span className={cn("block font-display font-black tracking-[0.12em]", compact ? "text-[13px]" : "text-base")}>{title}</span>
-        <span className={cn("block truncate text-xs font-semibold", primary ? "text-white/85" : "text-white/50")}>{sub}</span>
+        <span className={cn("block truncate text-xs font-semibold", primary ? "text-white/85" : online ? "text-emerald-100/70" : "text-white/50")}>{sub}</span>
       </span>
       {!compact && <ChevronRight className="relative h-5 w-5 shrink-0 opacity-70 transition group-hover:translate-x-0.5" />}
+      {online && compact && <span className="relative h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-400" />}
     </button>
   );
 }
