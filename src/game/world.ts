@@ -458,6 +458,96 @@ export function buildWorld(track: BuiltTrack, renderer: THREE.WebGLRenderer, the
     }
   }
 
+  /* --------------- billboards, tire stacks & grandstand (track upgrades) --------------- */
+  {
+    const N = track.samples.length;
+
+    // Lâminas de publicidade nos trechos retos, fora do muro, alternando lados.
+    const ads = ["DRIFT KING", "KAZE TURBO", "NEON FUEL", "SMOKE CLUB", "R32 GARAGE", "TOUGE 100%"];
+    let adIdx = 0;
+    for (let i = 0; i < N && adIdx < ads.length * 2; i += 34) {
+      const p = track.samples[i];
+      if (Math.abs(p.k) > 0.0009) continue; // só retos
+      const side = Math.floor(i / 34) % 2 === 0 ? 1 : -1;
+      const off = (wallOff + 8) * side;
+      const tex = track3(bannerTexture(ads[adIdx % ads.length], "#0a0d18", "#ffffff", th.accent));
+      const mat = track3(new THREE.MeshStandardMaterial({
+        map: tex, emissiveMap: tex, emissive: 0xffffff,
+        emissiveIntensity: th.night ? 0.9 : 0.3, roughness: 0.6, side: THREE.DoubleSide,
+      }));
+      const board = new THREE.Mesh(track3(new THREE.PlaneGeometry(13, 2)), mat);
+      board.position.set((p.x + p.nx * off) * S, p.h + 2.6, (p.y + p.ny * off) * S);
+      board.lookAt(p.x * S, p.h + 2.6, p.y * S); // encara a pista
+      group.add(board);
+      for (const lx of [-5, 5]) {
+        const leg = new THREE.Mesh(track3(new THREE.BoxGeometry(0.18, 2.6, 0.18)), metal);
+        leg.position.set(board.position.x + p.tx * lx, p.h + 1.3, board.position.z + p.ty * lx);
+        group.add(leg);
+      }
+      adIdx++;
+    }
+
+    // Pilhas de pneu fora do muro na saída das curvas fechadas.
+    const tireMat = track3(new THREE.MeshStandardMaterial({ color: 0x14151a, roughness: 0.95 }));
+    const tireGeo = track3(new THREE.TorusGeometry(0.55, 0.24, 8, 16));
+    for (let i = 0; i < N; i += 16) {
+      const p = track.samples[i];
+      if (Math.abs(p.k) < 0.0038) continue; // só curvas fechadas
+      const outside = p.k > 0 ? -1 : 1; // mesmo critério dos chevrons
+      const off = (wallOff + 12) * outside;
+      const bx = (p.x + p.nx * off) * S, bz = (p.y + p.ny * off) * S;
+      for (let s = 0; s < 3; s++) {
+        const t = new THREE.Mesh(tireGeo, tireMat);
+        t.rotation.x = -Math.PI / 2;
+        t.position.set(bx + (s === 1 ? 0.3 : 0) * S, p.h + 0.26 + s * 0.44, bz + (s === 2 ? 0.3 : 0) * S);
+        group.add(t);
+      }
+    }
+
+    // Arquibancada com torcida logo após a linha de largada.
+    {
+      const p = track.samples[Math.min(12, N - 1)];
+      const stAng = Math.atan2(p.ty, p.tx);
+      const stand = new THREE.Group();
+      const concrete = track3(new THREE.MeshStandardMaterial({ color: 0x8f959e, roughness: 0.92 }));
+      const rows = 4;
+      for (let r = 0; r < rows; r++) {
+        const h = 1 + r * 1.1;
+        const step = new THREE.Mesh(track3(new THREE.BoxGeometry(30, h, 3.4)), concrete);
+        step.position.set(0, h / 2, r * 3.4);
+        step.castShadow = true;
+        stand.add(step);
+      }
+      // Torcida: caixinhas coloridas instanciadas nos degraus.
+      const crowdGeo = track3(new THREE.BoxGeometry(0.8, 1.2, 0.8));
+      const crowdMat = track3(new THREE.MeshStandardMaterial({ roughness: 0.85 }));
+      const perRow = 13;
+      const crowd = new THREE.InstancedMesh(crowdGeo, crowdMat, rows * perRow);
+      const m4 = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const col = new THREE.Color();
+      let ci = 0;
+      for (let r = 0; r < rows; r++) {
+        const h = 1 + r * 1.1;
+        for (let k = 0; k < perRow; k++) {
+          const lx = -13 + k * 2.1 + (rnd() - 0.5) * 0.7;
+          m4.compose(new THREE.Vector3(lx, h + 0.6, r * 3.4 + 0.3), q, new THREE.Vector3(1, 1, 1));
+          crowd.setMatrixAt(ci, m4);
+          col.setHSL(rnd(), 0.62, 0.5 + rnd() * 0.22);
+          crowd.setColorAt(ci, col);
+          ci++;
+        }
+      }
+      crowd.instanceMatrix.needsUpdate = true;
+      if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+      stand.add(crowd);
+      const off = wallOff + 16;
+      stand.position.set((p.x + p.nx * off) * S, p.h, (p.y + p.ny * off) * S);
+      stand.rotation.y = -stAng;
+      group.add(stand);
+    }
+  }
+
   /* ------------------------------ lamps + pools ---------------------------- */
   if (th.env !== "canyon") {
     const N = track.samples.length;

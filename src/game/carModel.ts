@@ -247,6 +247,7 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   const kit = String(visualOf(build.bodykit).type ?? "stock");
   const rims = visualOf(build.rims);
   const neonColor = String(visualOf(build.neon).color ?? "");
+  const exhaust = String(visualOf(build.exhaust ?? "exhaust:stock").type ?? "stock");
 
   const radius = Number(tires.radius ?? 0.33);
   const tireW = Number(tires.width ?? 0.24);
@@ -257,7 +258,19 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   body.position.y = radius - 0.33 + height;
 
   /* materials */
-  const paint = new THREE.MeshPhysicalMaterial({ color: build.color, metalness: 0.5, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.06 });
+  // Acabamento da pintura (build.finish): cada modo muda o material do corpo.
+  const finish = build.finish ?? "gloss";
+  const paint = new THREE.MeshPhysicalMaterial(
+    finish === "matte"
+      ? { color: build.color, metalness: 0.35, roughness: 0.75, clearcoat: 0.15, clearcoatRoughness: 0.6 }
+      : finish === "metallic"
+        ? { color: build.color, metalness: 0.95, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 }
+        : finish === "pearl"
+          ? { color: build.color, metalness: 0.6, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05, sheen: 1, sheenColor: new THREE.Color(0xbfe9ff), sheenRoughness: 0.4 }
+          : finish === "chrome"
+            ? { color: build.color, metalness: 1, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03 }
+            : { color: build.color, metalness: 0.5, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.06 },
+  );
   const trim = new THREE.MeshStandardMaterial({ color: 0x121317, roughness: 0.6, metalness: 0.2 });
   const plastic = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.75 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe4ec, metalness: 1, roughness: 0.12 });
@@ -340,6 +353,25 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   roof.rotation.z = Math.atan2(P2.y - P1.y, P2.x - P1.x) + Math.PI;
   body.add(roof);
 
+  /* exhaust tips — o visual muda com a peça de escapamento */
+  {
+    const burntSteel = new THREE.MeshStandardMaterial({ color: 0x2e323a, metalness: 0.85, roughness: 0.42 });
+    const tiBlue = new THREE.MeshStandardMaterial({ color: 0x7b6be0, metalness: 0.92, roughness: 0.28 });
+    const mk = (r: number, len: number, mat: THREE.Material, z: number, x = -2.26, y = 0.3) =>
+      mesh(new THREE.CylinderGeometry(r, r * 0.92, len, 18).rotateZ(Math.PI / 2), mat, x, y, z, false);
+    if (exhaust === "sport") {
+      for (const z of [0.4, -0.4]) body.add(mk(0.058, 0.15, chrome, z, -2.28));
+    } else if (exhaust === "race") {
+      body.add(mk(0.085, 0.2, burntSteel, 0.36, -2.3, 0.28));
+      body.add(mk(0.05, 0.1, chrome, -0.36, -2.27, 0.3));
+    } else if (exhaust === "titanium") {
+      for (const z of [0.3, 0.54, -0.3, -0.54]) body.add(mk(0.055, 0.14, tiBlue, z, -2.29, 0.29));
+    } else {
+      // Original: ponta simples cromada.
+      body.add(mk(0.042, 0.09, chrome, 0.38));
+    }
+  }
+
   /* interior (R32-style: grey dash, twin round dials, centre gauges) */
   const darkTrim = new THREE.MeshStandardMaterial({ color: 0x1a1b1f, roughness: 0.7 });
   body.add(mesh(rbox(0.42, 0.18, 1.34, 0.05), interior, 0.72, 0.97, 0, false)); // dashboard
@@ -364,6 +396,51 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     body.add(seat);
     body.add(mesh(rbox(0.1, 0.11, 0.22, 0.045), seatMat, -0.54, 1.25, z, false));
     body.add(mesh(rbox(0.42, 0.08, 0.38, 0.04), seatMat, -0.32, 0.93, z, false));
+  }
+  // Cinto de 4 pontos vermelho no banco do passageiro (o do motorista fica sob o piloto).
+  {
+    const harness = new THREE.MeshStandardMaterial({ color: 0xc22a2f, roughness: 0.85 });
+    for (const off of [0.09, -0.09]) {
+      const strap = mesh(box(0.02, 0.3, 0.045), harness, -0.44, 1.12, -0.34 + off, false);
+      strap.rotation.z = -0.32;
+      body.add(strap);
+    }
+    body.add(mesh(box(0.06, 0.04, 0.2), harness, -0.3, 0.99, -0.34, false)); // presilha
+  }
+
+  /* R34-flavour trim: faixa vermelha no painel, MFD central, portas, retrovisor, pedais */
+  {
+    const redTrim = new THREE.MeshStandardMaterial({ color: 0xd1343a, roughness: 0.45, metalness: 0.1 });
+    // Faixa de destaque atravessando o painel (frente ao motorista, na face da cabine).
+    body.add(mesh(rbox(0.03, 0.045, 1.3, 0.012), redTrim, 0.505, 1.05, 0, false));
+    // Linea do airbag do passageiro + porta-luvas.
+    body.add(mesh(box(0.012, 0.1, 0.5), darkTrim, 0.503, 1.0, -0.36, false));
+    // MFD central (o clássico multi-function display do R34) acima das saídas de ar.
+    const mfd = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.24, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x04121a, emissive: 0x1b6f8a, emissiveIntensity: 0.55, roughness: 0.25 }),
+    );
+    mfd.position.set(0.5, 1.14, 0);
+    mfd.rotation.y = -Math.PI / 2 + 0.5;
+    mfd.rotateX(-0.12);
+    body.add(mfd);
+    body.add(mesh(rbox(0.035, 0.17, 0.27, 0.02), darkTrim, 0.525, 1.14, 0, false)); // moldura do MFD
+    // Painéis de porta com apoio de braço e inserto vermelho.
+    for (const side of [1, -1]) {
+      body.add(mesh(rbox(1.9, 0.24, 0.05, 0.015), interior, -0.1, 1.0, side * 0.66, false));
+      body.add(mesh(rbox(0.7, 0.06, 0.055, 0.02), darkTrim, -0.3, 1.08, side * 0.618, false)); // apoio
+      body.add(mesh(rbox(0.5, 0.07, 0.04, 0.015), redTrim, 0.35, 1.06, side * 0.625, false)); // inserto
+      body.add(mesh(rbox(0.16, 0.05, 0.04, 0.015), chrome, 0.2, 1.13, side * 0.627, false)); // maçaneta
+    }
+    // Retrovisor interno pendurado no para-brisa.
+    body.add(mesh(rbox(0.04, 0.07, 0.3, 0.02), darkTrim, 0.62, 1.26, 0, false));
+    body.add(mesh(box(0.012, 0.05, 0.26), chrome, 0.6, 1.26, 0, false));
+    // Pedais cromados no vão do motorista (acima do piso).
+    for (const [z, w] of [[0.42, 0.05], [0.34, 0.045], [0.26, 0.05]] as Array<[number, number]>) {
+      const pedal = mesh(box(0.03, 0.09, w), chrome, 0.72, 0.875, z, false);
+      pedal.rotation.z = 0.35;
+      body.add(pedal);
+    }
   }
   // Twin round dials under a hooded binnacle (canvas texture, updated in first person).
   const gaugeCanvas = document.createElement("canvas");
@@ -609,6 +686,11 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     const d = mesh(rbox(0.25, 0.07, 1.5, 0.03), paint, -2.02, 0.95, 0);
     d.rotation.z = 0.25;
     body.add(d);
+  } else if (spoiler === "lip") {
+    // Lip fino colado na borda do porta-malas.
+    const l = mesh(rbox(0.18, 0.035, 1.46, 0.015), trim, -2.1, 0.94, 0);
+    l.rotation.z = 0.1;
+    body.add(l);
   } else if (spoiler === "gt" || spoiler === "swan") {
     const swan = spoiler === "swan";
     const wingY = swan ? 1.4 : 1.16;
@@ -618,6 +700,25 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     wing.rotation.z = 0.12;
     body.add(wing);
     for (const z of [1, -1]) body.add(mesh(rbox(0.5, 0.22, 0.03, 0.01), trim, -1.97, wingY, z * (swan ? 0.93 : 0.8)));
+  } else if (spoiler === "gt2") {
+    // Biplano: dois planos empilhados com montantes altos.
+    for (const z of [0.5, -0.5]) body.add(mesh(rbox(0.08, 0.5, 0.05, 0.02), trim, -1.92, 1.13, z));
+    for (const wy of [1.2, 1.44]) {
+      const wing = mesh(rbox(0.42, 0.045, 1.62, 0.018), trim, -1.97, wy, 0);
+      wing.rotation.z = 0.12;
+      body.add(wing);
+    }
+    for (const z of [1, -1]) body.add(mesh(rbox(0.5, 0.3, 0.03, 0.01), trim, -1.97, 1.32, z * 0.8));
+  } else if (spoiler === "ta") {
+    // Time attack: asa alta, montantes duplos e flipes gigantes.
+    for (const z of [0.46, -0.46]) {
+      body.add(mesh(rbox(0.07, 0.62, 0.05, 0.02), trim, -1.9, 1.2, z));
+      body.add(mesh(rbox(0.07, 0.62, 0.05, 0.02), trim, -2.06, 1.2, z));
+    }
+    const wing = mesh(rbox(0.5, 0.05, 1.78, 0.02), paint, -1.98, 1.52, 0);
+    wing.rotation.z = 0.14;
+    body.add(wing);
+    for (const z of [1, -1]) body.add(mesh(rbox(0.62, 0.3, 0.035, 0.012), trim, -1.98, 1.56, z * 0.9));
   }
 
   /* wheels */

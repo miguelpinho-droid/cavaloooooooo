@@ -7,6 +7,7 @@ import {
   Cog,
   Disc3,
   Feather,
+  Flame,
   GitMerge,
   Gauge,
   MoveDiagonal,
@@ -20,12 +21,40 @@ import {
   Wind,
   Wrench,
 } from "lucide-react";
-import { CATEGORIES, PAINTS, PARTS, computeStats, specs, statBars, withPart, type PartDef, type StatBars } from "../game/parts";
-import type { CarBuild, PartCategory, SaveData } from "../game/types";
+import { CATEGORIES, PAINTS, PARTS, computeStats, getPart, specs, statBars, withPart, type PartDef, type StatBars } from "../game/parts";
+import type { CarBuild, PaintFinish, PartCategory, SaveData } from "../game/types";
 import { cn } from "../utils/cn";
 import { CarPreview } from "./CarPreview";
 
 type Tab = PartCategory | "paint" | "cars";
+
+/** Builds prontos de um clique — equipa o que já é seu e lista o que falta. */
+const PRESETS: Array<{ id: string; name: string; desc: string; color: string; parts: Partial<CarBuild> }> = [
+  {
+    id: "drift", name: "DRIFT SPEC", desc: "LSD, ângulo 50°, asa swan, escape backfire", color: "#e879f9",
+    parts: { engine: "engine:turbo", gearbox: "gearbox:close", diff: "diff:lsd", angle: "angle:50", brakes: "brakes:hydro", tires: "tires:drift", suspension: "suspension:drift", exhaust: "exhaust:race", spoiler: "spoiler:drift", bodykit: "bodykit:drift" },
+  },
+  {
+    id: "attack", name: "TIME ATTACK", desc: "V8, semi-slick, asa time attack, freios esportivos", color: "#38bdf8",
+    parts: { engine: "engine:v8", gearbox: "gearbox:seq", diff: "diff:lsd", weight: "weight:stage2", tires: "tires:racing", suspension: "suspension:lowered", brakes: "brakes:sport", exhaust: "exhaust:titanium", spoiler: "spoiler:ta", bodykit: "bodykit:street" },
+  },
+  {
+    id: "street", name: "STREET CLEAN", desc: "Turbo, street kit, neon ciano — rolê noturno", color: "#22d3ee",
+    parts: { engine: "engine:street", gearbox: "gearbox:close", diff: "diff:lsd", suspension: "suspension:lowered", brakes: "brakes:sport", exhaust: "exhaust:sport", spoiler: "spoiler:lip", bodykit: "bodykit:street", neon: "neon:cyan" },
+  },
+  {
+    id: "rally", name: "RALLY OFF-ROAD", desc: "Kit rally, pneus A/T, suspensão levantada", color: "#fb923c",
+    parts: { engine: "engine:turbo", gearbox: "gearbox:close", tires: "tires:offroad", suspension: "suspension:offroad", angle: "angle:50", brakes: "brakes:hydro", exhaust: "exhaust:sport", bodykit: "bodykit:offroad" },
+  },
+];
+
+const FINISHES: Array<{ id: PaintFinish; label: string; hint: string }> = [
+  { id: "gloss", label: "Brilhante", hint: "Fábrica" },
+  { id: "matte", label: "Fosco", hint: "Sem reflexo" },
+  { id: "metallic", label: "Metálico", hint: "Granulado" },
+  { id: "pearl", label: "Pérola", hint: "Muda de ângulo" },
+  { id: "chrome", label: "Cromado", hint: "Espelho" },
+];
 
 
 interface GarageProps {
@@ -47,6 +76,7 @@ const TAB_ICONS: Record<Tab, typeof Cog> = {
   brakes: Disc3,
   tires: CircleDot,
   suspension: Wrench,
+  exhaust: Flame,
   spoiler: Wind,
   bodykit: Shapes,
   rims: Sparkles,
@@ -95,6 +125,34 @@ export function Garage({ save, onSave, onBack, onRace, onClick, onBuy }: GarageP
     if (save.credits < p.price) return;
     onBuy();
     onSave({ ...save, credits: save.credits - p.price, owned: [...save.owned, p.id], build: withPart(save.build, p) });
+    setPreviewId(null);
+  };
+
+  const isOwned = (id: string) => save.owned.includes(id) || getPart(id).price === 0;
+  const presetMissing = (pr: (typeof PRESETS)[number]) =>
+    Object.values(pr.parts).filter((id): id is string => typeof id === "string" && !isOwned(id));
+  /** Equipa de graça o que já é seu; devolve a lista do que falta. */
+  const applyPreset = (pr: (typeof PRESETS)[number]) => {
+    onClick();
+    const next = { ...save.build };
+    for (const [cat, id] of Object.entries(pr.parts)) {
+      if (isOwned(id as string)) next[cat as keyof CarBuild] = id as never;
+    }
+    onSave({ ...save, build: next });
+    setPreviewId(null);
+  };
+  /** Compra e equipa tudo que falta do preset (se a grana fechar). */
+  const buyPreset = (pr: (typeof PRESETS)[number]) => {
+    const missing = presetMissing(pr);
+    const cost = missing.reduce((s, id) => s + getPart(id).price, 0);
+    if (missing.length === 0 || save.credits < cost) return;
+    onBuy();
+    onSave({
+      ...save,
+      credits: save.credits - cost,
+      owned: [...save.owned, ...missing],
+      build: { ...save.build, ...pr.parts },
+    });
     setPreviewId(null);
   };
 
@@ -211,18 +269,59 @@ export function Garage({ save, onSave, onBack, onRace, onClick, onBuy }: GarageP
             })}
           </nav>
 
-          <div className="nice-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
+          <div key={tab} className="nice-scroll anim-fade-up min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
             <div className="px-1 font-display text-xs font-black tracking-[0.3em] text-white/60">
               {tab === "paint" ? "PINTURA" : tab === "cars" ? "CARROS" : CATEGORIES.find((c) => c.id === tab)?.label.toUpperCase()}
             </div>
 
             {tab === "cars" ? (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-amber-300/25 bg-gradient-to-b from-amber-400/10 to-transparent px-6 py-14 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
-                  <CarIcon className="h-9 w-9" />
+              <div className="space-y-3">
+                <div className="px-1 font-display text-xs font-black tracking-[0.3em] text-white/60">PRESETS RÁPIDOS</div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {PRESETS.map((pr, i) => {
+                    const missing = presetMissing(pr);
+                    const cost = missing.reduce((s, id) => s + getPart(id).price, 0);
+                    const afford = save.credits >= cost;
+                    return (
+                      <div key={pr.id} className="anim-fade-up overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]" style={{ animationDelay: `${i * 0.05}s` }}>
+                        <div className="flex items-start gap-3 p-3">
+                          <span className="mt-1 h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-black/40" style={{ background: pr.color }} />
+                          <div className="min-w-0 flex-1">
+                            <div className="font-display text-[13px] font-black tracking-wider text-white">{pr.name}</div>
+                            <p className="mt-0.5 text-[11.5px] font-semibold leading-snug text-white/50">{pr.desc}</p>
+                          </div>
+                        </div>
+                        <div className="flex gap-1.5 border-t border-white/8 px-3 py-2">
+                          <button type="button" onClick={() => applyPreset(pr)} className="flex-1 rounded-lg bg-sky-500/85 px-2 py-1.5 text-[11px] font-black tracking-wider text-[#04222b] transition hover:brightness-110 active:scale-95">
+                            APLICAR
+                          </button>
+                          {missing.length > 0 && (
+                            <button
+                              type="button"
+                              disabled={!afford}
+                              onClick={() => buyPreset(pr)}
+                              className={cn("flex-1 rounded-lg px-2 py-1.5 text-[11px] font-black tracking-wider transition active:scale-95", afford ? "bg-amber-400 text-[#2a1500] hover:brightness-110" : "cursor-not-allowed bg-white/10 text-white/40")}
+                            >
+                              COMPRAR {missing.length > 0 ? `(${money(cost)})` : ""}
+                            </button>
+                          )}
+                        </div>
+                        {missing.length > 0 && (
+                          <div className="border-t border-white/8 bg-black/20 px-3 py-1.5 text-[10.5px] font-semibold text-amber-200/70">
+                            Faltam {missing.length}: {missing.map((id) => getPart(id).name).join(", ")}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="mt-4 font-display text-2xl font-black tracking-[0.25em] text-amber-300">EM BREVE</div>
-                <p className="mt-2 max-w-xs text-sm font-semibold text-white/55">Novos carros estão sendo modelados um por um e chegam nas próximas atualizações.</p>
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-amber-300/25 bg-gradient-to-b from-amber-400/10 to-transparent px-6 py-10 text-center">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
+                    <CarIcon className="h-8 w-8" />
+                  </div>
+                  <div className="mt-3 font-display text-xl font-black tracking-[0.25em] text-amber-300">EM BREVE</div>
+                  <p className="mt-1.5 max-w-xs text-xs font-semibold text-white/55">Novos carros estão sendo modelados um por um e chegam nas próximas atualizações.</p>
+                </div>
               </div>
             ) : tab === "paint" ? (
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
@@ -259,6 +358,49 @@ export function Garage({ save, onSave, onBack, onRace, onClick, onBuy }: GarageP
                     className="h-9 w-14 cursor-pointer rounded-lg border border-white/20 bg-transparent"
                   />
                 </label>
+                {/* Acabamento da pintura */}
+                <div className="mt-4">
+                  <div className="mb-2 text-[10px] font-black tracking-[0.3em] text-white/45">ACABAMENTO</div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {FINISHES.map((f) => {
+                      const active = (save.build.finish ?? "gloss") === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          title={f.hint}
+                          onClick={() => {
+                            onClick();
+                            onSave({ ...save, build: { ...save.build, finish: f.id } });
+                          }}
+                          className={cn(
+                            "flex flex-col items-center gap-1.5 rounded-xl border px-1 py-2 transition active:scale-95",
+                            active ? "border-sky-400/70 bg-sky-500/15" : "border-white/10 bg-white/[0.03] hover:border-white/30",
+                          )}
+                        >
+                          {/* esfera de amostra com o acabamento */}
+                          <span
+                            className="h-7 w-7 rounded-full"
+                            style={{
+                              background:
+                                f.id === "matte"
+                                  ? `radial-gradient(circle at 35% 30%, #ffffff55, ${save.build.color} 65%, #00000066)`
+                                  : f.id === "chrome"
+                                    ? "linear-gradient(135deg, #ffffff 0%, #9aa4b2 35%, #e8edf4 50%, #5c6675 75%, #cfd6e0 100%)"
+                                    : f.id === "pearl"
+                                      ? `radial-gradient(circle at 30% 25%, #ffffffcc, ${save.build.color} 55%, #a5f3fc 120%)`
+                                      : f.id === "metallic"
+                                        ? `radial-gradient(circle at 32% 28%, #ffffffaa, ${save.build.color} 55%, #00000088)`
+                                        : `radial-gradient(circle at 32% 28%, #ffffffcc, ${save.build.color} 55%, #000000aa)`,
+                              boxShadow: active ? "0 0 0 2px #080c1a, 0 0 0 4px #38bdf8" : "0 2px 6px rgba(0,0,0,0.5)",
+                            }}
+                          />
+                          <span className={cn("text-[9.5px] font-black tracking-wide", active ? "text-sky-200" : "text-white/55")}>{f.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <p className="mt-3 text-xs font-semibold text-white/45">A pintura é grátis — capriche no visual!</p>
               </div>
             ) : (

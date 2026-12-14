@@ -3,15 +3,17 @@ import { Garage } from "./components/Garage";
 import { GameScreen } from "./components/GameScreen";
 import { HUD } from "./components/HUD";
 import { Menu } from "./components/Menu";
+import { OnlineLobby } from "./components/OnlineLobby";
 import { PauseOverlay, ResultsOverlay, RotateHint } from "./components/Overlays";
 import { TouchControls } from "./components/TouchControls";
 import { SettingsModal } from "./components/SettingsModal";
 import { loadSettings, saveSettings } from "./game/settings";
 import { AudioManager } from "./game/audio";
 import { DriftEngine3D } from "./game/engine3d";
+import { NetClient, type NetStatus } from "./game/net";
 import { DEFAULT_BUILD, STOCK_PARTS } from "./game/parts";
 import { TRACKS, getTrack, rankForScore } from "./game/tracks";
-import { TOTAL_LAPS, type BestRecord, type GameMode, type HudState, type InputState, type RaceResults, type SaveData, type Settings } from "./game/types";
+import { TOTAL_LAPS, type BestRecord, type GameMode, type HudState, type InputState, type PeerInfo, type RaceResults, type SaveData, type Settings } from "./game/types";
 
 const SAVE_KEY = "drift-king-3d-save-v2";
 const START_CREDITS = 12000;
@@ -69,7 +71,7 @@ function loadSave(): SaveData {
   return fresh;
 }
 
-type Screen = "menu" | "garage" | "game";
+type Screen = "menu" | "garage" | "game" | "online";
 
 export default function DriftGame() {
   const [screen, setScreen] = useState<Screen>("menu");
@@ -92,6 +94,39 @@ export default function DriftGame() {
   const [isNewBest, setIsNewBest] = useState(false);
   const [isTouch, setIsTouch] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Multiplayer (NetClient vivendo fora do React para não perder a conexão entre telas).
+  const netRef = useRef<NetClient | null>(null);
+  if (!netRef.current) {
+    netRef.current = new NetClient({});
+  }
+  const [netStatus, setNetStatus] = useState<NetStatus>("idle");
+  const [netDetail, setNetDetail] = useState<string | undefined>(undefined);
+  const [netPeers, setNetPeers] = useState<PeerInfo[]>([]);
+  const [netStartAt, setNetStartAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    const net = netRef.current!;
+    net.ev = {
+      onStatus: (s, d) => {
+        setNetStatus(s);
+        setNetDetail(d);
+      },
+      onPeers: (list) => setNetPeers(list),
+      onGo: (msg) => {
+        // O anfitrião larga pelo próprio onStart; aqui só convidados recebem o GO.
+        if (screen !== "online") return;
+        if (msg.from === netRef.current?.id) return;
+        setTrackId(msg.track);
+        setNetStartAt(msg.t0);
+        startRaceRef.current?.("online");
+      },
+    };
+    return () => {
+      net.ev = {};
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen]);
 
   const [audio] = useState(() => new AudioManager());
   const engineRef = useRef<DriftEngine3D | null>(null);
@@ -132,6 +167,9 @@ export default function DriftGame() {
     setGameKey((k) => k + 1);
     setScreen("game");
   };
+  // Referência estável para callbacks de rede (onGo) chamarem o startRace atual.
+  const startRaceRef = useRef<((m?: GameMode) => void) | null>(null);
+  startRaceRef.current = startRace;
 
   const toMenu = () => {
     audio.uiClick();
@@ -149,8 +187,9 @@ export default function DriftGame() {
   };
 
   const handleFinish = (r: RaceResults) => {
-    const prize = r.mode === "race" ? PRIZES[r.position - 1] ?? 0 : 0;
-    const style = Math.round(r.score * (r.mode === "race" ? 0.5 : 0.35));
+    const isRaceLike = r.mode === "race" || r.mode === "online";
+    const prize = isRaceLike ? PRIZES[r.position - 1] ?? 0 : 0;
+    const style = Math.round(r.score * (r.mode === "free" ? 0.35 : 0.5));
     setEarned({ prize, style });
     const old = save.bests[r.trackId];
     const newBest = !old || r.score > old.score;
@@ -161,7 +200,7 @@ export default function DriftGame() {
       score,
       bestLap,
       rank: rankForScore(getTrack(r.trackId), score),
-      bestPosition: r.mode === "race" ? Math.min(old?.bestPosition ?? 99, r.position) : old?.bestPosition,
+      bestPosition: r.mode === "race" || r.mode === "online" ? Math.min(old?.bestPosition ?? 99, r.position) : old?.bestPosition,
     };
     persist({ ...save, credits: save.credits + prize + style, bests: { ...save.bests, [r.trackId]: record } });
     setResults(r);
@@ -211,7 +250,31 @@ export default function DriftGame() {
           }}
           onGarage={toGarage}
           onStart={(m) => startRace(m)}
+          onMultiplayer={() => {
+            audio.uiClick();
+            setNetStartAt(null);
+            setScreen("online");
+          }}
           onSettings={() => setShowSettings(true)}
+        />
+      )}
+
+      {screen === "online" && netRef.current && (
+        <OnlineLobby
+          net={netRef.current}
+          save={save}
+          trackName={getTrack(trackId).name}
+          status={netStatus}
+          statusDetail={netDetail}
+          peers={netPeers}
+          onBack={() => setScreen("menu")}
+          onStart={() => {
+            // Anfitrião dispara o GO com lead time e larga junto (mesmo t0).
+            const t0 = netRef.current?.sendGo(trackId) ?? 0;
+            setNetStartAt(t0);
+            startRace("online");
+          }}
+          onClick={() => audio.uiClick()}
         />
       )}
 
@@ -245,6 +308,8 @@ export default function DriftGame() {
             onHud={setHud}
             onFinish={handleFinish}
             onError={setError}
+            net={mode === "online" ? netRef.current : null}
+            netStartAt={netStartAt}
           />
           <HUD
             hud={hud}
