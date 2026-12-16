@@ -457,10 +457,10 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   const gaugeTex = new THREE.CanvasTexture(gaugeCanvas);
   gaugeTex.colorSpace = THREE.SRGBColorSpace;
   const gaugeMat = new THREE.MeshBasicMaterial({ map: gaugeTex, toneMapped: false });
-  body.add(mesh(rbox(0.22, 0.06, 0.56, 0.025), interior, 0.52, 1.31, 0.34, false)); // raised cluster hood, visible over the wheel
-  body.add(mesh(rbox(0.18, 0.16, 0.54, 0.04), darkTrim, 0.56, 1.23, 0.34, false));
+  body.add(mesh(rbox(0.22, 0.06, 0.56, 0.025), interior, 0.52, 1.245, 0.34, false)); // instrument hood, integrated behind wheel
+  body.add(mesh(rbox(0.18, 0.16, 0.54, 0.04), darkTrim, 0.56, 1.165, 0.34, false));
   const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.2), gaugeMat);
-  gauge.position.set(0.475, 1.25, 0.34);
+  gauge.position.set(0.475, 1.175, 0.34);
   gauge.rotation.y = -Math.PI / 2;
   gauge.rotateX(-0.22);
   body.add(gauge);

@@ -1622,7 +1622,7 @@ export class DriftEngine3D {
       const tgt = this.model.eyeTarget.getWorldPosition(new THREE.Vector3());
       // Ao iniciar o drift, a câmera interna acompanha a trajetória (não só o nariz do carro).
       const velA = Math.atan2(c.vy, c.vx);
-      const driftBlend = c.speed > 45 ? clamp(c.driftVis * Math.min(1, Math.abs(c.slipDeg) / 24), 0, 0.9) : 0;
+      const driftBlend = c.speed > 35 ? clamp(c.driftVis * clamp((Math.abs(c.slipDeg) - 3) / 18, 0, 1), 0, 0.98) : 0;
       const lookYaw = c.angle + wrapPi(velA - c.angle) * driftBlend;
       this.camYaw += wrapPi(lookYaw - this.camYaw) * (1 - Math.exp(-(driftBlend > 0.08 ? 9 : 5) * dt));
       const lookDist = Math.max(2.2, tgt.distanceTo(eye));
@@ -1630,6 +1630,7 @@ export class DriftEngine3D {
       const sh = this.shake * this.shake * 0.06;
       this.camera.position.set(eye.x + (Math.random() - 0.5) * sh, eye.y + (Math.random() - 0.5) * sh, eye.z);
       this.camera.lookAt(tgt);
+      if (driftBlend > 0.05) this.camera.rotateZ(-Math.sign(c.beta) * driftBlend * 0.012);
       const fov = 72 + clamp(c.speed / 650, 0, 1) * 6;
       if (Math.abs(this.camera.fov - fov) > 0.05 || this.camera.near !== 0.05) {
         this.camera.fov = fov;
@@ -1663,8 +1664,8 @@ export class DriftEngine3D {
       return;
     }
     const velA = Math.atan2(c.vy, c.vx);
-    const driftCam = c.driftVis * clamp(Math.abs(c.slipDeg) / 28, 0, 1);
-    const blend = Math.max(clamp((c.speed - 40) / 80, 0, 1) * 0.62, driftCam * 0.92) * (c.fwd > 0 ? 1 : 0);
+    const driftCam = c.driftVis * clamp((Math.abs(c.slipDeg) - 3) / 18, 0, 1);
+    const blend = Math.max(clamp((c.speed - 40) / 80, 0, 1) * 0.62, driftCam) * (c.fwd > 0 ? 1 : 0);
     const want = c.angle + wrapPi(velA - c.angle) * blend;
     this.camYaw += wrapPi(want - this.camYaw) * (1 - Math.exp(-(driftCam > 0.08 ? 8 : 4.5) * dt));
     const sn = clamp(c.speed / 650, 0, 1);
@@ -1682,7 +1683,8 @@ export class DriftEngine3D {
       this.camPos.y + (Math.random() - 0.5) * sh,
       this.camPos.z + (Math.random() - 0.5) * sh,
     );
-    this.camera.lookAt(cx + Math.cos(this.camYaw) * 5, 1.1 + this.carH, cz + Math.sin(this.camYaw) * 5);
+    this.camera.lookAt(cx + Math.cos(this.camYaw) * (5 + driftCam * 3), 1.1 + this.carH, cz + Math.sin(this.camYaw) * (5 + driftCam * 3));
+    if (driftCam > 0.05) this.camera.rotateZ(-Math.sign(c.beta) * driftCam * 0.035);
     const fov = 60 + sn * 14;
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov = damp(this.camera.fov, fov, 3, dt);
