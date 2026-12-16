@@ -102,10 +102,10 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   const gripSteer = Math.min(0.55 / (1 + Math.max(0, u) / 300), Math.atan((WHEELBASE * 200) / (uf * uf)) + 0.1) * (0.85 + 0.15 * sm);
   // Extra steering while sliding is capped: the angle kit adds countersteer range, not over-rotation.
   // (Cap um pouco maior + resposta mais rápida = carro menos “duro” pra corrigir o drift.)
-  const inputMax = gripSteer + (Math.min(st.steerLock * 0.58, 0.44) - gripSteer) * sliding;
-  let target = c.steerIn * inputMax + (u > 35 ? beta * 0.92 : 0);
+  const inputMax = gripSteer + (Math.min(st.steerLock * 0.68, 0.52) - gripSteer) * sliding;
+  let target = c.steerIn * inputMax + (u > 35 ? beta * 0.82 : 0);
   target = clamp(target, -st.steerLock, st.steerLock);
-  const rate = 10 + sliding * 6;
+  const rate = 12 + sliding * 8;
   c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
 
   /* ------------------------- loads & grip limits ---------------------- */

@@ -1620,6 +1620,13 @@ export class DriftEngine3D {
       this.model.root.updateMatrixWorld(true);
       const eye = this.model.eye.getWorldPosition(new THREE.Vector3());
       const tgt = this.model.eyeTarget.getWorldPosition(new THREE.Vector3());
+      // Ao iniciar o drift, a câmera interna acompanha a trajetória (não só o nariz do carro).
+      const velA = Math.atan2(c.vy, c.vx);
+      const driftBlend = c.speed > 45 ? clamp(c.driftVis * Math.min(1, Math.abs(c.slipDeg) / 24), 0, 0.9) : 0;
+      const lookYaw = c.angle + wrapPi(velA - c.angle) * driftBlend;
+      this.camYaw += wrapPi(lookYaw - this.camYaw) * (1 - Math.exp(-(driftBlend > 0.08 ? 9 : 5) * dt));
+      const lookDist = Math.max(2.2, tgt.distanceTo(eye));
+      tgt.set(eye.x + Math.cos(this.camYaw) * lookDist, tgt.y, eye.z + Math.sin(this.camYaw) * lookDist);
       const sh = this.shake * this.shake * 0.06;
       this.camera.position.set(eye.x + (Math.random() - 0.5) * sh, eye.y + (Math.random() - 0.5) * sh, eye.z);
       this.camera.lookAt(tgt);
@@ -1656,9 +1663,10 @@ export class DriftEngine3D {
       return;
     }
     const velA = Math.atan2(c.vy, c.vx);
-    const blend = clamp((c.speed - 40) / 80, 0, 1) * (c.fwd > 0 ? 0.62 : 0);
+    const driftCam = c.driftVis * clamp(Math.abs(c.slipDeg) / 28, 0, 1);
+    const blend = Math.max(clamp((c.speed - 40) / 80, 0, 1) * 0.62, driftCam * 0.92) * (c.fwd > 0 ? 1 : 0);
     const want = c.angle + wrapPi(velA - c.angle) * blend;
-    this.camYaw += wrapPi(want - this.camYaw) * (1 - Math.exp(-4.5 * dt));
+    this.camYaw += wrapPi(want - this.camYaw) * (1 - Math.exp(-(driftCam > 0.08 ? 8 : 4.5) * dt));
     const sn = clamp(c.speed / 650, 0, 1);
     const dist = 7.6 + sn * 1.8;
     const height = 2.75 + sn * 0.3;
