@@ -5,8 +5,6 @@ import {
   bannerTexture,
   checkerTexture,
   wallTexture,
-  zoneTexture,
-  chevronTexture,
   groundTexture,
   radialTexture,
   roadTexture,
@@ -79,33 +77,6 @@ function wall(track: BuiltTrack, off: number, y0: number, y1: number): THREE.Buf
   return g;
 }
 
-/** Ribbon over an index range (wraps around the loop). */
-function rangeRibbon(track: BuiltTrack, i0: number, i1: number, off0: number, off1: number, y: number): THREE.BufferGeometry {
-  const s = track.samples;
-  const N = s.length;
-  const count = ((i1 - i0 + N) % N) + 1;
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const nor: number[] = [];
-  const idx: number[] = [];
-  for (let k = 0; k < count; k++) {
-    const p = s[(i0 + k) % N];
-    pos.push((p.x + p.nx * off0) * S, y + p.h, (p.y + p.ny * off0) * S, (p.x + p.nx * off1) * S, y + p.h, (p.y + p.ny * off1) * S);
-    uv.push(0, k * 0.3, 1, k * 0.3);
-    nor.push(0, 1, 0, 0, 1, 0);
-    if (k < count - 1) {
-      const a = k * 2;
-      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  g.setIndex(idx);
-  return g;
-}
-
 /** Red/white curb strips only through corners. */
 function curbs(track: BuiltTrack, colA: string, colB: string): THREE.BufferGeometry {
   const s = track.samples;
@@ -166,8 +137,8 @@ export function buildWorld(track: BuiltTrack, renderer: THREE.WebGLRenderer, the
   group.add(sky);
 
   /* --------------------------------- lights -------------------------------- */
-  group.add(new THREE.HemisphereLight(th.hemiSky, th.hemiGround, th.hemiIntensity));
-  const sun = new THREE.DirectionalLight(th.sunColor, th.sunIntensity);
+  group.add(new THREE.HemisphereLight(th.hemiSky, th.hemiGround, th.hemiIntensity * 1.28));
+  const sun = new THREE.DirectionalLight(th.sunColor, th.sunIntensity * 1.16);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.left = -30;
@@ -215,11 +186,39 @@ export function buildWorld(track: BuiltTrack, renderer: THREE.WebGLRenderer, the
     pg.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     group.add(new THREE.Points(pg, track3(new THREE.PointsMaterial({ size: 2.4, vertexColors: true, fog: false, transparent: true, opacity: 0.9, depthWrite: false }))));
   }
-  const ground = new THREE.Mesh(track3(new THREE.PlaneGeometry(2400, 2400)), track3(new THREE.MeshStandardMaterial({ map: gTex, roughness: 0.95 })));
+  const ground = new THREE.Mesh(track3(new THREE.PlaneGeometry(4200, 4200)), track3(new THREE.MeshStandardMaterial({ map: gTex, roughness: 0.95 })));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(cx, terrain ? terrain.floor - 0.5 : 0, cz);
   ground.receiveShadow = true;
   group.add(ground);
+
+  /* ------------------------- roadside nature ------------------------------- */
+  {
+    const trunkGeo = track3(new THREE.CylinderGeometry(0.12, 0.2, 1.5, 6));
+    const crownGeo = track3(new THREE.IcosahedronGeometry(1.15, 1));
+    const trunkMat = track3(new THREE.MeshStandardMaterial({ color: 0x72543a, roughness: 0.95 }));
+    const leafMat = track3(new THREE.MeshStandardMaterial({ color: 0x4d9a48, roughness: 0.92, vertexColors: true }));
+    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, 520);
+    const crowns = new THREE.InstancedMesh(crownGeo, leafMat, 520);
+    const dummy = new THREE.Object3D();
+    let treeN = 0;
+    for (let i = 0; i < track.samples.length && treeN < 520; i += 7) {
+      const p = track.samples[i];
+      for (const side of [-1, 1]) {
+        if (treeN >= 520) break;
+        const off = side * (wallOff + 22 + rnd() * 48);
+        const x = (p.x + p.nx * off) * S, z = (p.y + p.ny * off) * S;
+        const scale = 0.7 + rnd() * 0.9;
+        dummy.position.set(x, 0.72 * scale + p.h, z); dummy.scale.set(scale, scale, scale); dummy.rotation.y = rnd() * Math.PI * 2; dummy.updateMatrix(); trunks.setMatrixAt(treeN, dummy.matrix);
+        dummy.position.set(x, 2.0 * scale + p.h, z); dummy.scale.set(1.0 * scale, 1.15 * scale, 1.0 * scale); dummy.updateMatrix(); crowns.setMatrixAt(treeN, dummy.matrix);
+        const green = new THREE.Color().setHSL(0.27 + rnd() * 0.1, 0.45 + rnd() * 0.28, 0.34 + rnd() * 0.18);
+        crowns.setColorAt(treeN, green); treeN++;
+      }
+    }
+    trunks.count = treeN; crowns.count = treeN; trunks.instanceMatrix.needsUpdate = true; crowns.instanceMatrix.needsUpdate = true;
+    if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+    trunks.castShadow = true; crowns.castShadow = true; crowns.receiveShadow = true; group.add(trunks, crowns);
+  }
 
   /* ------------------------------ shoulder/road ---------------------------- */
   const shTex = track3(groundTexture(th.shoulder, th.env === "city" ? "concrete" : "gravel"));
@@ -313,27 +312,7 @@ export function buildWorld(track: BuiltTrack, renderer: THREE.WebGLRenderer, the
       group.add(rail);
     }
   }
-  /* ------------------------------ clipping zones --------------------------- */
-  {
-    const outerMat = track3(new THREE.MeshBasicMaterial({ map: track3(zoneTexture("#fbbf24")), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
-    const innerMat = track3(new THREE.MeshBasicMaterial({ map: track3(zoneTexture("#22d3ee")), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
-    const poleGeo = track3(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 8));
-    const outerPole = track3(new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
-    const innerPole = track3(new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
-    for (const z of track.zones) {
-      const outer = z.kind === "outer";
-      const a = (half - (outer ? 50 : 42)) * z.side;
-      const b = (half - 4) * z.side;
-      group.add(new THREE.Mesh(track3(rangeRibbon(track, z.i0, z.i1, Math.min(a, b), Math.max(a, b), 0.045)), outer ? outerMat : innerMat));
-      for (const i of [z.i0, z.i1]) {
-        const p = track.samples[i];
-        const pole = new THREE.Mesh(poleGeo, outer ? outerPole : innerPole);
-        const off = (outer ? wallOff - 2 : half + 4) * z.side;
-        pole.position.set((p.x + p.nx * off) * S, 1.3 + p.h, (p.y + p.ny * off) * S);
-        group.add(pole);
-      }
-    }
-  }
+  /* Visual clipping markers removed for a cleaner, more natural road. */
 
   // Tire stacks on the outside of corners (asphalt tracks).
   if (!dirt) {
@@ -429,34 +408,7 @@ export function buildWorld(track: BuiltTrack, renderer: THREE.WebGLRenderer, the
     group.add(posts);
   }
 
-  /* --------------------------------- chevrons ------------------------------ */
-  {
-    const chevMat = track3(new THREE.MeshStandardMaterial({ map: track3(chevronTexture()), emissive: 0x330000, emissiveIntensity: th.night ? 1.6 : 0.2, roughness: 0.5, side: THREE.DoubleSide }));
-    const boardGeo = track3(new THREE.PlaneGeometry(2.2, 1.1));
-    const legGeo = track3(new THREE.BoxGeometry(0.08, 1.2, 0.08));
-    const N = track.samples.length;
-    for (let i = 0; i < N; i += 6) {
-      const p = track.samples[i];
-      if (Math.abs(p.k) < 0.0022) continue;
-      const outside = p.k > 0 ? -1 : 1; // turning right -> outside is left normal(-)
-      const off = (wallOff + 3) * outside;
-      const board = new THREE.Group();
-      const b = new THREE.Mesh(boardGeo, chevMat);
-      b.position.y = 1.7;
-      // Chevrons should point in the turning direction.
-      if (p.k < 0) b.scale.x = -1;
-      board.add(b);
-      const leg = new THREE.Mesh(legGeo, metal);
-      leg.position.y = 0.6;
-      board.add(leg);
-      board.position.set((p.x + p.nx * off) * S, p.h, (p.y + p.ny * off) * S);
-      // Face back toward oncoming traffic.
-      const lookX = board.position.x - p.tx * 10;
-      const lookZ = board.position.z - p.ty * 10;
-      board.lookAt(lookX, p.h, lookZ);
-      group.add(board);
-    }
-  }
+  /* Direction boards intentionally omitted: keep the driving view uncluttered. */
 
   /* --------------- billboards, tire stacks & grandstand (track upgrades) --------------- */
   {
