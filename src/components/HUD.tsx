@@ -19,7 +19,7 @@ interface HUDProps {
   onSettings: () => void;
 }
 
-const panel = "rounded-xl border border-white/10 bg-[#050a18]/62 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-[3px]";
+const panel = "rounded-xl border border-white/10 bg-[#100c0a]/62 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-[3px]";
 
 function Tacho({ rpm, gear, speed }: { rpm: number; gear: string; speed: number }) {
   const start = -225;
@@ -42,14 +42,14 @@ function Tacho({ rpm, gear, speed }: { rpm: number; gear: string; speed: number 
     <svg viewBox="0 0 180 180" className="h-full w-full drop-shadow-[0_6px_18px_rgba(0,0,0,0.6)]">
       <defs>
         <radialGradient id="tachoBg" cx="50%" cy="45%" r="60%">
-          <stop offset="0%" stopColor="#13213f" />
-          <stop offset="100%" stopColor="#050a18" />
+          <stop offset="0%" stopColor="#24130b" />
+          <stop offset="100%" stopColor="#100c0a" />
         </radialGradient>
       </defs>
       <circle cx={cx} cy={cy} r="86" fill="url(#tachoBg)" stroke="rgba(125,211,252,0.45)" strokeWidth="2" />
       <path d={arc(start, start + sweep * 0.8, 74)} stroke="rgba(125,211,252,0.35)" strokeWidth="3" fill="none" />
       <path d={arc(start + sweep * 0.8, start + sweep, 74)} stroke="#ef4444" strokeWidth="6" fill="none" />
-      <path d={arc(start, needle, 79)} stroke="#38bdf8" strokeWidth="4" fill="none" strokeLinecap="round" opacity="0.9" />
+      <path d={arc(start, needle, 79)} stroke="#fb923c" strokeWidth="4" fill="none" strokeLinecap="round" opacity="0.9" />
       {ticks.map((t) => {
         const deg = start + (t / 9) * sweep;
         const [x1, y1] = toXY(deg, 72);
@@ -72,7 +72,7 @@ function Tacho({ rpm, gear, speed }: { rpm: number; gear: string; speed: number 
       <text x="76" y="150" textAnchor="middle" fontSize="22" fontWeight="800" fill="#e0f2fe" fontFamily="Orbitron, sans-serif">
         {speed}
       </text>
-      <text x="76" y="164" textAnchor="middle" fontSize="9" fontWeight="700" fill="#7dd3fc" letterSpacing="2" fontFamily="Rajdhani, sans-serif">
+      <text x="76" y="164" textAnchor="middle" fontSize="9" fontWeight="700" fill="#fdba74" letterSpacing="2" fontFamily="Rajdhani, sans-serif">
         KM/H
       </text>
       <text x={cx} y="122" textAnchor="middle" fontSize="7" fill="#64748b" letterSpacing="1.5" fontFamily="Rajdhani, sans-serif">
@@ -103,16 +103,16 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
       <div className={cn(panel, "absolute left-3 top-3 w-[min(46vw,230px)] px-3 py-2 md:left-5 md:top-5 md:px-4 md:py-3 [@media(max-height:520px)]:w-[190px] [@media(max-height:520px)]:py-1.5")}>
         <div className="flex items-end gap-1.5">
           <span key={hud.lap} className="anim-pop font-num font-display text-4xl font-black italic leading-none text-white md:text-5xl">{hud.lap}</span>
-          {!free && <span className="font-display text-xl font-black italic text-sky-300 md:text-2xl">/{hud.totalLaps}</span>}
-          <span className="mb-1 ml-1 font-display text-xs font-bold italic tracking-wider text-sky-200 md:text-sm">{free ? "Volta · Livre" : "Voltas"}</span>
+          {!free && <span className="font-display text-xl font-black italic text-orange-300 md:text-2xl">/{hud.totalLaps}</span>}
+          <span className="mb-1 ml-1 font-display text-xs font-bold italic tracking-wider text-orange-200 md:text-sm">{free ? "Volta · Livre" : "Voltas"}</span>
         </div>
         <div className="mt-1.5 space-y-0.5 text-[13px] font-bold md:text-sm">
           <div className="flex justify-between gap-3">
-            <span className="text-sky-200/80">Atual:</span>
+            <span className="text-orange-200/80">Atual:</span>
             <span className="font-num text-white">{formatTime(hud.lapTime)}</span>
           </div>
           <div className="flex justify-between gap-3">
-            <span className="text-sky-200/80">Melhor:</span>
+            <span className="text-orange-200/80">Melhor:</span>
             <span className="font-num text-white/85">{formatTime(hud.bestLap)}</span>
           </div>
         </div>
@@ -121,14 +121,14 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
       {free ? (
         <div className={cn(panel, "absolute right-3 top-3 w-[min(44vw,230px)] px-3 py-2 text-right md:right-5 md:top-5 md:px-4 md:py-3 [@media(max-height:520px)]:w-[170px] [@media(max-height:520px)]:py-1.5")}>
           <div className="font-display text-sm font-black italic tracking-[0.2em] text-emerald-300 md:text-base">MODO LIVRE</div>
-          <div className="mt-1 text-[11px] font-bold italic tracking-wide text-sky-200/85 md:text-xs">Pontos de Estilo</div>
+          <div className="mt-1 text-[11px] font-bold italic tracking-wide text-orange-200/85 md:text-xs">Pontos de Estilo</div>
           <div className="font-num font-display text-2xl font-black text-white md:text-3xl">{hud.score.toLocaleString("pt-BR")}</div>
           <div className="mt-1 flex justify-between gap-2 border-t border-white/10 pt-1 text-[12px] font-bold">
-            <span className="text-sky-200/75">Melhor combo</span>
+            <span className="text-orange-200/75">Melhor combo</span>
             <span className="font-num text-amber-300">{hud.bestChain.toLocaleString("pt-BR")}</span>
           </div>
           <div className="flex justify-between gap-2 text-[12px] font-bold">
-            <span className="text-sky-200/75">Sessão</span>
+            <span className="text-orange-200/75">Sessão</span>
             <span className="font-num text-white/85">{formatTime(hud.sessionTime)}</span>
           </div>
         </div>
@@ -136,7 +136,7 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
       <div className={cn(panel, "absolute right-3 top-3 w-[min(44vw,230px)] px-3 py-2 md:right-5 md:top-5 md:px-4 md:py-3 [@media(max-height:520px)]:w-[170px] [@media(max-height:520px)]:py-1.5")}>
         <div className="flex items-end justify-end gap-1">
           <span key={hud.position} className="anim-pop font-display text-4xl font-black italic leading-none text-white md:text-5xl">{ordinal}</span>
-          <span className="font-display text-lg font-black italic text-sky-300 md:text-xl">/{hud.racers}</span>
+          <span className="font-display text-lg font-black italic text-orange-300 md:text-xl">/{hud.racers}</span>
         </div>
         <div className="mt-1.5 hidden space-y-0.5 sm:block [@media(max-height:520px)]:!hidden">
           {hud.standings.map((s, i) => (
@@ -144,7 +144,7 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
               key={s.name}
               className={cn(
                 "flex items-center justify-between gap-2 rounded px-1.5 py-0.5 text-[12px] font-bold md:text-[13px]",
-                s.isPlayer ? "bg-sky-500/35 text-white" : "text-white/80",
+                s.isPlayer ? "bg-orange-500/35 text-white" : "text-white/80",
               )}
             >
               <span className="flex min-w-0 items-center gap-1.5">
@@ -157,7 +157,7 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
           ))}
         </div>
         <div className="mt-1.5 border-t border-white/10 pt-1.5 text-right">
-          <div className="text-[11px] font-bold italic tracking-wide text-sky-200/85 md:text-xs">Pontos de Estilo</div>
+          <div className="text-[11px] font-bold italic tracking-wide text-orange-200/85 md:text-xs">Pontos de Estilo</div>
           <div className="font-num font-display text-xl font-black text-white md:text-2xl">{hud.score.toLocaleString("pt-BR")}</div>
         </div>
       </div>
@@ -166,7 +166,7 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
 
       {/* System buttons (top-center) */}
       <div className="pointer-events-auto absolute left-1/2 top-3 flex -translate-x-1/2 gap-1.5 max-sm:top-[7.4rem] md:top-5 md:gap-2">
-        <button type="button" onClick={onToggleMute} aria-label={muted ? "Ativar som" : "Silenciar"} className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#050a18]/60 text-white/85 transition hover:bg-white/15 active:scale-95">
+        <button type="button" onClick={onToggleMute} aria-label={muted ? "Ativar som" : "Silenciar"} className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#100c0a]/60 text-white/85 transition hover:bg-white/15 active:scale-95">
           {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
         </button>
         <button
@@ -176,7 +176,7 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
           title="Faróis (L)"
           className={cn(
             "flex h-10 w-10 items-center justify-center rounded-lg border transition active:scale-95",
-            hud.lights ? "border-amber-200/60 bg-amber-200/20 text-amber-100 shadow-[0_0_18px_rgba(253,230,138,0.45)]" : "border-white/15 bg-[#050a18]/60 text-white/60 hover:bg-white/15",
+            hud.lights ? "border-amber-200/60 bg-amber-200/20 text-amber-100 shadow-[0_0_18px_rgba(253,230,138,0.45)]" : "border-white/15 bg-[#100c0a]/60 text-white/60 hover:bg-white/15",
           )}
         >
           <Lightbulb className="h-5 w-5" />
@@ -188,21 +188,21 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
           title="Pisca-alerta (H)"
           className={cn(
             "flex h-10 w-10 items-center justify-center rounded-lg border transition active:scale-95",
-            hud.hazard ? "anim-glow border-orange-400/70 bg-orange-500/30 text-orange-200 shadow-[0_0_18px_rgba(251,146,60,0.6)]" : "border-white/15 bg-[#050a18]/60 text-white/60 hover:bg-white/15",
+            hud.hazard ? "anim-glow border-orange-400/70 bg-orange-500/30 text-orange-200 shadow-[0_0_18px_rgba(251,146,60,0.6)]" : "border-white/15 bg-[#100c0a]/60 text-white/60 hover:bg-white/15",
           )}
         >
           <TriangleAlert className="h-5 w-5" />
         </button>
-        <button type="button" onClick={onCamera} aria-label="Câmera (C)" title="Câmera (C)" className={cn("flex h-10 w-10 items-center justify-center rounded-lg border transition active:scale-95", cockpit ? "border-sky-300/60 bg-sky-400/20 text-sky-100" : "border-white/15 bg-[#050a18]/60 text-white/70 hover:bg-white/15")}>
+        <button type="button" onClick={onCamera} aria-label="Câmera (C)" title="Câmera (C)" className={cn("flex h-10 w-10 items-center justify-center rounded-lg border transition active:scale-95", cockpit ? "border-orange-300/60 bg-orange-400/20 text-orange-100" : "border-white/15 bg-[#100c0a]/60 text-white/70 hover:bg-white/15")}>
           {cockpit ? <Eye className="h-5 w-5" /> : <Video className="h-5 w-5" />}
         </button>
-        <button type="button" onClick={onSettings} aria-label="Configurações" title="Configurações" className="hidden h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#050a18]/60 text-white/70 transition hover:bg-white/15 active:scale-95 sm:flex">
+        <button type="button" onClick={onSettings} aria-label="Configurações" title="Configurações" className="hidden h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#100c0a]/60 text-white/70 transition hover:bg-white/15 active:scale-95 sm:flex">
           <SettingsIcon className="h-5 w-5" />
         </button>
-        <button type="button" onClick={onReset} aria-label="Resetar carro (R)" title="Resetar carro (R)" className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#050a18]/60 text-white/85 transition hover:bg-white/15 active:scale-95">
+        <button type="button" onClick={onReset} aria-label="Resetar carro (R)" title="Resetar carro (R)" className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#100c0a]/60 text-white/85 transition hover:bg-white/15 active:scale-95">
           <RotateCcw className="h-5 w-5" />
         </button>
-        <button type="button" onClick={onPause} aria-label="Pausar jogo" className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#050a18]/60 text-white/85 transition hover:bg-white/15 active:scale-95">
+        <button type="button" onClick={onPause} aria-label="Pausar jogo" className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#100c0a]/60 text-white/85 transition hover:bg-white/15 active:scale-95">
           <Pause className="h-5 w-5" />
         </button>
       </div>
@@ -210,16 +210,16 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
       {/* Drift chain */}
       {hud.drifting && hud.chainScore > 0 && (
         <div className="absolute left-1/2 top-[22%] -translate-x-1/2 md:top-[17%]">
-          <div className="anim-pop min-w-[210px] rounded-2xl border border-sky-300/40 bg-[#050a18]/75 px-5 py-2 text-center shadow-[0_0_34px_rgba(56,189,248,0.3)] backdrop-blur">
-            <div className="text-[10px] font-black tracking-[0.35em] text-sky-200/80">DRIFT</div>
+          <div className="anim-pop min-w-[210px] rounded-2xl border border-orange-300/40 bg-[#100c0a]/75 px-5 py-2 text-center shadow-[0_0_34px_rgba(56,189,248,0.3)] backdrop-blur">
+            <div className="text-[10px] font-black tracking-[0.35em] text-orange-200/80">DRIFT</div>
             <div className="flex items-baseline justify-center gap-2">
               <span className="font-num font-display text-3xl font-black text-amber-300">+{hud.chainScore.toLocaleString("pt-BR")}</span>
               <span className="rounded-md bg-fuchsia-500/90 px-1.5 py-0.5 font-display text-xs font-black text-white">×{hud.chainMult.toFixed(1)}</span>
             </div>
             <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-fuchsia-500" style={{ width: `${Math.round(hud.chainCharge * 100)}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-orange-400 to-fuchsia-500" style={{ width: `${Math.round(hud.chainCharge * 100)}%` }} />
             </div>
-            <div className="mt-0.5 text-[10px] font-black tracking-[0.25em] text-sky-200/80">ÂNGULO {hud.driftAngle}°</div>
+            <div className="mt-0.5 text-[10px] font-black tracking-[0.25em] text-orange-200/80">ÂNGULO {hud.driftAngle}°</div>
             {hud.zone && (
               <div className={cn("anim-glow mt-1 rounded-md px-2 py-0.5 text-[11px] font-black tracking-[0.2em]", hud.zone === "outer" ? "bg-amber-400/25 text-amber-300" : "bg-cyan-400/25 text-cyan-200")}>
                 {hud.zone === "outer" ? "NA ZONA EXTERNA ×2" : "NO CLIP ×2"}
@@ -282,8 +282,8 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
       </div>
       {hud.manual && isTouch && (
         <div className="pointer-events-auto absolute right-3 top-[45%] flex flex-col gap-2">
-          <button type="button" onPointerDown={() => onShift(1)} aria-label="Subir marcha" className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/20 bg-black/50 text-white active:bg-sky-500/40"><ChevronUp className="h-6 w-6" /></button>
-          <button type="button" onPointerDown={() => onShift(-1)} aria-label="Reduzir marcha" className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/20 bg-black/50 text-white active:bg-sky-500/40"><ChevronDown className="h-6 w-6" /></button>
+          <button type="button" onPointerDown={() => onShift(1)} aria-label="Subir marcha" className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/20 bg-black/50 text-white active:bg-orange-500/40"><ChevronUp className="h-6 w-6" /></button>
+          <button type="button" onPointerDown={() => onShift(-1)} aria-label="Reduzir marcha" className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/20 bg-black/50 text-white active:bg-orange-500/40"><ChevronDown className="h-6 w-6" /></button>
         </div>
       )}
     </div>

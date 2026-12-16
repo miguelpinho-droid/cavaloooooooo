@@ -16,7 +16,7 @@ export function SettingsModal({ settings, onChange, onClose, inRace }: SettingsM
   const row = <K extends keyof Settings>(key: K, icon: ReactNode, label: string, opts: Opt<K>, hint?: string) => (
     <div className="py-3">
       <div className="mb-2 flex items-center gap-2 text-[13px] font-bold text-white/85">
-        <span className="text-sky-300">{icon}</span>
+        <span className="text-orange-300">{icon}</span>
         {label}
         {hint && <span className="ml-auto text-[11px] font-semibold text-white/40">{hint}</span>}
       </div>
@@ -28,7 +28,7 @@ export function SettingsModal({ settings, onChange, onClose, inRace }: SettingsM
             onClick={() => onChange({ ...settings, [key]: v })}
             className={cn(
               "rounded-lg px-2 py-2 text-xs font-black tracking-wide transition",
-              settings[key] === v ? "bg-sky-500 text-[#04222b] shadow" : "text-white/60 hover:bg-white/10 hover:text-white",
+              settings[key] === v ? "bg-orange-500 text-[#21130e] shadow" : "text-white/60 hover:bg-white/10 hover:text-white",
             )}
           >
             {l}
@@ -43,7 +43,7 @@ export function SettingsModal({ settings, onChange, onClose, inRace }: SettingsM
       <div className="anim-pop nice-scroll max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-[#0b1022] p-5 ring-1 ring-white/15 md:p-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 font-display text-sm font-black tracking-[0.25em] text-white">
-            <SettingsIcon className="h-4 w-4 text-sky-300" /> CONFIGURAÇÕES
+            <SettingsIcon className="h-4 w-4 text-orange-300" /> CONFIGURAÇÕES
           </div>
           <button type="button" onClick={onClose} aria-label="Fechar" className="text-white/60 hover:text-white">
             <X className="h-5 w-5" />
@@ -59,6 +59,8 @@ export function SettingsModal({ settings, onChange, onClose, inRace }: SettingsM
           {row("camera", <Video className="h-4 w-4" />, "Câmera", [["chase", "3ª pessoa"], ["cockpit", "1ª pessoa"]], "tecla C")}
           {row("gearbox", <Gauge className="h-4 w-4" />, "Câmbio", [["auto", "Automático"], ["manual", "Manual"]], "manual: E / Q")}
           {row("steering", <SteeringWheel className="h-4 w-4" />, "Sensibilidade da direção", [["soft", "Suave"], ["normal", "Normal"], ["fast", "Rápida"]])}
+          {row("countersteer", <SteeringWheel className="h-4 w-4" />, "Assistência de contravolante", [["assist", "Assistido"], ["off", "Manual"]])}
+          {row("tractionControl", <Gauge className="h-4 w-4" />, "Controle de tração", [["off", "Desligado"], ["sport", "Sport"], ["street", "Rua"]])}
           <div className="pb-1 pt-4 text-[10px] font-black tracking-[0.3em] text-white/40">VÍDEO</div>
           {row("quality", <Monitor className="h-4 w-4" />, "Qualidade gráfica", [["low", "Desempenho"], ["high", "Alta"]])}
         </div>

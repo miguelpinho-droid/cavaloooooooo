@@ -457,33 +457,33 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   const gaugeTex = new THREE.CanvasTexture(gaugeCanvas);
   gaugeTex.colorSpace = THREE.SRGBColorSpace;
   const gaugeMat = new THREE.MeshBasicMaterial({ map: gaugeTex, toneMapped: false });
-  body.add(mesh(rbox(0.22, 0.06, 0.56, 0.025), interior, 0.52, 1.245, 0.34, false)); // instrument hood, integrated behind wheel
-  body.add(mesh(rbox(0.18, 0.16, 0.54, 0.04), darkTrim, 0.56, 1.165, 0.34, false));
-  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.2), gaugeMat);
-  gauge.position.set(0.475, 1.175, 0.34);
+  body.add(mesh(rbox(0.14, 0.04, 0.44, 0.02), interior, 0.52, 1.205, 0.34, false)); // compact instrument hood behind wheel
+  body.add(mesh(rbox(0.12, 0.1, 0.42, 0.025), darkTrim, 0.56, 1.12, 0.34, false));
+  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.15), gaugeMat);
+  gauge.position.set(0.475, 1.13, 0.34);
   gauge.rotation.y = -Math.PI / 2;
   gauge.rotateX(-0.22);
   body.add(gauge);
   // Steering column + Nissan-style 4-spoke wheel.
   const wheelMount = new THREE.Group();
-  wheelMount.position.set(0.2, 0.95, 0.34);
-  wheelMount.rotation.z = 0.32;
+  wheelMount.position.set(0.2, 0.99, 0.34);
+  wheelMount.rotation.z = 0.18;
   body.add(wheelMount);
-  body.add(bar(new THREE.Vector3(0.24, 0.96, 0.34), new THREE.Vector3(0.55, 0.98, 0.34), 0.06, 0.06, darkTrim));
+  body.add(bar(new THREE.Vector3(0.24, 1.0, 0.34), new THREE.Vector3(0.52, 1.04, 0.34), 0.045, 0.045, darkTrim));
   const wheelSpin = new THREE.Group();
   wheelMount.add(wheelSpin);
   const rimMat = new THREE.MeshStandardMaterial({ color: 0x232428, roughness: 0.6 });
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.024, 12, 32), rimMat);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.018, 12, 32), rimMat);
   rim.rotation.y = Math.PI / 2;
   wheelSpin.add(rim);
   const spokeMat = new THREE.MeshStandardMaterial({ color: 0x3a3c42, roughness: 0.55 });
   for (const a of [0, Math.PI, -Math.PI * 0.62, -Math.PI * 0.38]) {
-    const sp = new THREE.Mesh(rbox(0.025, 0.12, 0.05, 0.012), spokeMat);
-    sp.position.set(0, Math.sin(a) * 0.1, Math.cos(a) * 0.1);
+    const sp = new THREE.Mesh(rbox(0.02, 0.09, 0.04, 0.01), spokeMat);
+    sp.position.set(0, Math.sin(a) * 0.073, Math.cos(a) * 0.073);
     sp.rotation.x = -a + Math.PI / 2;
     wheelSpin.add(sp);
   }
-  wheelSpin.add(mesh(rbox(0.05, 0.11, 0.15, 0.04), spokeMat, -0.005, -0.01, 0, false)); // centre pad
+  wheelSpin.add(mesh(rbox(0.04, 0.08, 0.1, 0.03), spokeMat, -0.005, -0.01, 0, false)); // centre pad
   wheelSpin.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 14).rotateZ(Math.PI / 2), chrome, -0.034, 0, 0, false));
 
   /* driver: helmet, black jacket, bare (light-skin) hands */
@@ -508,9 +508,9 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   const hands: THREE.Object3D[] = [];
   for (const side of [-1, 1]) {
     const hand = new THREE.Group();
-    hand.position.set(-0.012, 0.02, side * 0.17);
-    hand.add(new THREE.Mesh(rbox(0.055, 0.085, 0.05, 0.022), skin)); // palm wrapped on rim
-    const fingers = new THREE.Mesh(rbox(0.03, 0.075, 0.045, 0.014), skin);
+    hand.position.set(-0.012, 0.045, side * 0.09);
+    hand.add(new THREE.Mesh(rbox(0.05, 0.065, 0.044, 0.018), skin)); // palm wraps the smaller rim
+    const fingers = new THREE.Mesh(rbox(0.026, 0.06, 0.04, 0.012), skin);
     fingers.position.set(0.03, 0.0, side * -0.004);
     hand.add(fingers);
     const thumb = new THREE.Mesh(rbox(0.022, 0.022, 0.05, 0.01), skin);

@@ -254,13 +254,13 @@ canvas {
 
 @layer components {
   .btn-primary {
-    @apply relative flex items-center justify-center gap-2.5 overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-400 to-sky-500 px-6 py-3.5 font-display text-base font-black tracking-[0.14em] text-[#04222b] shadow-[0_12px_36px_-8px_rgba(34,211,238,0.65)] transition-all duration-150 hover:brightness-110 active:scale-[0.98];
+    @apply relative flex items-center justify-center gap-2.5 overflow-hidden rounded-2xl bg-gradient-to-r from-orange-400 to-orange-500 px-6 py-3.5 font-display text-base font-black tracking-[0.14em] text-[#24130b] shadow-[0_12px_36px_-8px_rgba(249,115,22,0.55)] transition-all duration-150 hover:brightness-110 active:scale-[0.98];
   }
   .btn-ghost {
     @apply flex items-center justify-center gap-2.5 rounded-2xl border border-white/15 bg-white/[0.06] px-6 py-3.5 font-display text-sm font-bold tracking-[0.14em] text-white/85 backdrop-blur transition-all duration-150 hover:border-white/30 hover:bg-white/[0.12] active:scale-[0.98];
   }
   .btn-start {
-    @apply relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-rose-500 via-red-500 to-orange-500 px-8 py-4 font-display text-xl font-black tracking-[0.2em] text-white shadow-[0_16px_46px_-10px_rgba(244,63,94,0.75)] transition-all duration-150 hover:brightness-110 active:scale-[0.985];
+    @apply relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 px-8 py-4 font-display text-xl font-black tracking-[0.2em] text-[#24130b] shadow-[0_16px_46px_-10px_rgba(249,115,22,0.65)] transition-all duration-150 hover:brightness-110 active:scale-[0.985];
   }
 }
 
@@ -274,7 +274,7 @@ canvas {
   }
 }
 
-.menu-nav{display:inline-flex;align-items:center;gap:.38rem;white-space:nowrap;border-radius:999px;padding:.62rem .7rem;color:rgba(226,232,240,.68);font-size:10px;font-weight:900;letter-spacing:.12em;transition:all .2s}.menu-nav:hover{color:white;background:rgba(255,255,255,.08)}.menu-nav.active{color:#d9f99d;background:rgba(163,230,53,.12)}@media(max-width:700px){.menu-nav{font-size:9px;padding:.55rem .5rem}}
+.menu-nav{display:inline-flex;align-items:center;gap:.38rem;white-space:nowrap;border-radius:999px;padding:.62rem .7rem;color:rgba(226,232,240,.68);font-size:10px;font-weight:900;letter-spacing:.12em;transition:all .2s}.menu-nav:hover{color:white;background:rgba(255,255,255,.08)}.menu-nav.active{color:#fdba74;background:rgba(249,115,22,.18)}@media(max-width:700px){.menu-nav{font-size:9px;padding:.55rem .5rem}}
 
 /* Speed lines: riscos radiais que piscam em alta velocidade (HUD). */
 .speed-lines {
@@ -283,7 +283,7 @@ canvas {
     transparent 0deg 5deg,
     rgba(255, 255, 255, 0.5) 5deg 5.5deg,
     transparent 5.5deg 11deg,
-    rgba(125, 211, 252, 0.35) 11deg 11.4deg
+    rgba(251, 146, 60, 0.35) 11deg 11.4deg
   );
   -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 30%, black 68%);
   mask-image: radial-gradient(circle at 50% 50%, transparent 30%, black 68%);
