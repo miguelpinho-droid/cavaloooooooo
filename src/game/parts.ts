@@ -233,7 +233,7 @@ export const PARTS: PartDef[] = [
   },
 
   /* ------------------------------- bodykit ------------------------------- */
-  { id: "bodykit:stock", category: "bodykit", name: "Carroceria Original", desc: "Do jeito que saiu da concessionária.", price: 0, visual: { type: "stock" } },
+  { id: "bodykit:stock", category: "bodykit", name: "Carroceria Original", desc: "Visual original de fábrica.", price: 0, visual: { type: "stock" } },
   {
     id: "bodykit:street", category: "bodykit", name: "Kit Street", tag: "VISUAL",
     desc: "Lip dianteiro, saias e difusor. Menos arrasto.", price: 2500,

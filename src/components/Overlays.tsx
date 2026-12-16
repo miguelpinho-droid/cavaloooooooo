@@ -31,7 +31,7 @@ export function PauseOverlay({ onResume, onRestart, onMenu, onEndSession, onSett
   return (
     <div className="anim-fade-in absolute inset-0 z-30 flex items-center justify-center bg-[#04060f]/72 p-4 backdrop-blur-sm">
       <div className="anim-pop w-full max-w-md rounded-[2rem] border border-white/12 bg-gradient-to-b from-[#121a36]/96 to-[#0a0e1e]/96 p-7 text-center shadow-2xl">
-        <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-400/15 text-cyan-300 shadow-[0_0_36px_rgba(34,211,238,0.25)]">
+        <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-400/15 text-orange-300 shadow-[0_0_36px_rgba(249,115,22,0.25)]">
           <Pause className="h-8 w-8" />
         </div>
         <h2 className="font-display text-3xl font-black tracking-wide text-white">JOGO PAUSADO</h2>
@@ -108,8 +108,8 @@ const RANK_META: Record<Rank, { text: string; ring: string; glow: string; label:
     label: "DRIFT INSANO!",
   },
   B: {
-    text: "text-cyan-300",
-    ring: "border-cyan-300/50",
+    text: "text-orange-300",
+    ring: "border-orange-300/50",
     glow: "drop-shadow-[0_0_28px_rgba(34,211,238,0.55)]",
     label: "MUITO BOM!",
   },
@@ -209,7 +209,7 @@ export function ResultsOverlay({ results, isNewBest, earned, onRestart, onMenu, 
             {results.standings.map((s, i) => (
               <div
                 key={s.name}
-                className={cn("anim-fade-up flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-bold", s.isPlayer ? "bg-sky-500/25 text-white" : "text-white/70")}
+                className={cn("anim-fade-up flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-bold", s.isPlayer ? "bg-orange-500/25 text-white" : "text-white/70")}
                 style={{ animationDelay: `${i * 0.07}s` }}
               >
                 <span className="w-5 font-display text-xs text-white/50">{i + 1}º</span>
@@ -227,10 +227,10 @@ export function ResultsOverlay({ results, isNewBest, earned, onRestart, onMenu, 
 
           <div className="anim-fade-up mt-5 grid grid-cols-2 gap-2.5 md:gap-3" style={{ animationDelay: "0.35s" }}>
             <Stat
-              icon={<Zap className="h-4 w-4 text-cyan-300" />}
+              icon={<Zap className="h-4 w-4 text-orange-300" />}
               label="ESTILO"
               value={results.score.toLocaleString("pt-BR")}
-              valueClass="text-cyan-300"
+              valueClass="text-orange-300"
             />
             <Stat
               icon={<Trophy className="h-4 w-4 text-amber-300" />}
@@ -325,7 +325,7 @@ export function RotateHint() {
   return (
     <div className="rotate-hint pointer-events-none absolute inset-x-0 bottom-[11.5rem] z-20 justify-center px-6">
       <div className="anim-fade-in flex items-center gap-2.5 rounded-full border border-white/15 bg-[#0a0e1e]/88 px-5 py-2.5 text-center text-sm font-bold text-white/85 shadow-xl backdrop-blur-md">
-        <Smartphone className="h-5 w-5 shrink-0 text-cyan-300" />
+        <Smartphone className="h-5 w-5 shrink-0 text-orange-300" />
         Gire o celular para a melhor visão da pista
       </div>
     </div>

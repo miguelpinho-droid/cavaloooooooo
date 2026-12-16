@@ -242,6 +242,8 @@ export interface Settings {
   camera: "chase" | "cockpit";
   gearbox: "auto" | "manual";
   steering: "soft" | "normal" | "fast";
+  countersteer: "assist" | "off";
+  tractionControl: "off" | "sport" | "street";
   quality: "low" | "high";
 }
 

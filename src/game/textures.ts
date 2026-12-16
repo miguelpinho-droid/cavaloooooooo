@@ -233,7 +233,7 @@ export function wallTexture(accent: string): THREE.CanvasTexture {
   g.font = "italic 900 44px Orbitron, Arial Black, sans-serif";
   g.textBaseline = "middle";
   g.fillStyle = "rgba(20,22,28,0.85)";
-  g.fillText("DRIFT KING", 40, 76);
+  g.fillText("TOUGE DRIFT", 40, 76);
   g.fillStyle = accent;
   g.fillText("•", 360, 76);
   // Tire scuffs.

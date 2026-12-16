@@ -1044,7 +1044,7 @@ export class DriftEngine3D {
       c.throttle = this.input.throttle ? 1 : 0;
     } else {
       const driveMul = this.updateGearbox(dt);
-      stepCar(c, input, st, { grip: grip * (this.rain && def.surface === "asphalt" ? 0.86 : 1), drag, slopeAccel, steerMul: STEER_MUL[this.settings.steering], driveMul }, dt);
+      stepCar(c, input, st, { grip: grip * (this.rain && def.surface === "asphalt" ? 0.86 : 1), drag, slopeAccel, steerMul: STEER_MUL[this.settings.steering], driveMul, tractionControl: this.settings.tractionControl, countersteer: this.settings.countersteer === "assist" }, dt);
     }
 
     // Barrier collision — raspagem: absorve a velocidade normal sem “quicar”
@@ -1436,7 +1436,7 @@ export class DriftEngine3D {
         for (const w of wheels) {
           this.spawnPuff(
             w.x + (Math.random() - 0.5) * 0.3, 0.35 + this.carH, w.z + (Math.random() - 0.5) * 0.3,
-            -c.vx * S * 0.15 + (Math.random() - 0.5) * 1.5, 0.6 + Math.random() * 0.8, -c.vy * S * 0.15 + (Math.random() - 0.5) * 1.5,
+            c.vx * S * 0.22 - hx * 1.25 + (Math.random() - 0.5) * 0.45, 0.45 + Math.random() * 0.7, c.vy * S * 0.22 - hy * 1.25 + (Math.random() - 0.5) * 0.45,
             0.9 + Math.random() * 0.6, dirt ? 0.55 : 0.42, 0.9 + Math.random() * 0.8,
           );
         }
@@ -1676,7 +1676,7 @@ export class DriftEngine3D {
     this.camH = dt >= 1 ? this.carH : damp(this.camH, this.carH, 6, dt);
     const target = new THREE.Vector3(cx - fx * dist, height + this.camH, cz - fz * dist);
     if (this.camPos.lengthSq() === 0) this.camPos.copy(target);
-    this.camPos.lerp(target, 1 - Math.exp(-12 * dt));
+    this.camPos.lerp(target, 1 - Math.exp(-(driftCam > 0.05 ? 7 : 10) * dt));
     const sh = this.shake * this.shake * 0.35;
     this.camera.position.set(
       this.camPos.x + (Math.random() - 0.5) * sh,
