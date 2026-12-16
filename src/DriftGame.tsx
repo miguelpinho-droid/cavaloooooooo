@@ -244,6 +244,8 @@ export default function DriftGame() {
         <Menu
           trackId={trackId}
           save={save}
+          timeMode={settings.time}
+          onTimeSelect={(time) => updateSettings({ ...settings, time })}
           onSelectTrack={(id) => {
             setTrackId(id);
             audio.uiClick();
