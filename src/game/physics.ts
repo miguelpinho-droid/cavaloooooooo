@@ -19,7 +19,7 @@ export const G = 98;
 const FRONT = 13;
 const REAR = 13;
 const WHEELBASE = FRONT + REAR;
-const TIRE_K = 4.25;
+const TIRE_K = 3.8;
 
 export interface CarPhys {
   x: number;
@@ -107,7 +107,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   // Extra steering while sliding is capped: the angle kit adds countersteer range, not over-rotation.
   // (Cap um pouco maior + resposta mais rápida = carro menos “duro” pra corrigir o drift.)
   const inputMax = gripSteer + (Math.min(st.steerLock * 0.78, 0.62) - gripSteer) * sliding;
-  const countersteerGain = surf.countersteer === false ? 0 : 1.0;
+  const countersteerGain = surf.countersteer === false ? 0 : 0.78;
   let target = c.steerIn * inputMax + (u > 30 ? beta * countersteerGain : 0);
   target = clamp(target, -st.steerLock, st.steerLock);
   const rate = 14 + sliding * 9;
@@ -132,8 +132,12 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
     drive *= 1 - (1 - st.diffSlide) * rearSlide;
     drive *= surf.driveMul ?? 1;
   }
+  const tc = surf.tractionControl ?? "off";
+  // Power oversteer: high throttle relative to rear grip progressively loosens the rear axle.
+  const torqueLoad = drive / Math.max(1, fMaxR);
+  const powerSlide = c.throttle * clamp((torqueLoad - 0.12) * 0.72, 0, 0.68) * (tc === "off" ? 1 : 0.72);
+  fMaxR *= 1 - powerSlide;
   const wheelspinDemand = drive > fMaxR * 1.02;
-  const tc = surf.tractionControl ?? "sport";
   if (tc !== "off" && c.hb < 0.45 && drive > fMaxR) {
     const excess = drive / Math.max(1, fMaxR) - 1;
     const intervention = tc === "street" ? 1.8 : 0.55;
@@ -145,14 +149,15 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
     if (u > 15) brake = st.brake * c.brake;
     else reverse = -48 * c.brake;
   }
-  if (u > 5) brake += 48 * c.hb;
+  // Handbrake breaks rear grip first; it should initiate rotation, not stop the whole car.
+  if (u > 5) brake += 4 * c.hb;
 
   // Smooth traction circle: the rear never loses all side grip at once (no snap).
   // Piso de agarre traseiro um pouco maior: segura a linha do drift sem “lavar”
   // o carro pro guarda-rail, mas continua permitindo o ângulo.
   c.wheelspin = wheelspinDemand && tc === "off";
   const fxRear = tc === "off" ? Math.min(drive, fMaxR * 1.35) : Math.min(drive, fMaxR * 0.98);
-  const latFloor = tc === "off" ? 0.18 : 0.42;
+  const latFloor = tc === "off" ? 0.14 : 0.38;
   const latCapR = Math.max(fMaxR * latFloor, Math.sqrt(Math.max(0, fMaxR * fMaxR - Math.min(fxRear, fMaxR) ** 2)));
   const latCapF = Math.sqrt(Math.max(fMaxF * fMaxF * 0.15, fMaxF * fMaxF - (brake * 0.55) ** 2));
   const resist = st.drag * u * Math.abs(u) + 6 * Math.sign(u) + surf.drag * u;
@@ -164,7 +169,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   const af = Math.atan2(v + FRONT * c.yaw, uu) - c.steer;
   const ar = Math.atan2(v - REAR * c.yaw, uu);
   const fyF = -latCapF * Math.tanh(TIRE_K * af);
-  const fyR = -latCapR * Math.tanh(TIRE_K * ar);
+  const fyR = -latCapR * Math.tanh(TIRE_K * 0.78 * ar);
   const cosS = Math.cos(c.steer);
   const sinS = Math.sin(c.steer);
   const inertia = 185 * (0.6 + 0.4 * st.weight);
@@ -176,7 +181,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
 
   let axL = fxRear + reverse + momentum - scrub + slopeA - fyF * sinS - brake * brakeDir - resist + v * c.yaw;
   let ayL = fyF * cosS + fyR - u * c.yaw;
-  let yawAcc = (FRONT * fyF * cosS - REAR * fyR) / inertia - (0.58 + 0.82 * sliding) * c.yaw;
+  let yawAcc = (FRONT * fyF * cosS - REAR * fyR) / inertia - (0.45 + 0.6 * sliding) * c.yaw;
 
   // Slip-rate damping: resist the slide angle growing/collapsing too fast.
   const dBeta = (beta - c.prevBeta) / Math.max(dt, 1e-4);
@@ -192,7 +197,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   }
 
   // Handbrake flick: a controlled rotation kick when the handbrake is pulled at speed.
-  if (c.hb > 0.5 && hbPrev <= 0.5 && speed > 120) {
+  if (c.hb > 0.5 && hbPrev <= 0.5 && speed > 65) {
     const dir = c.steerIn !== 0 ? Math.sign(c.steerIn) : Math.sign(c.yaw);
     if (dir !== 0) c.yaw += dir * 0.45 * clamp(1 - absBeta / 0.6, 0, 1);
   }
@@ -227,5 +232,5 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   c.speed = Math.hypot(u, v);
   c.beta = c.speed > 25 ? Math.atan2(v, Math.abs(u)) : 0;
   c.slipDeg = (Math.abs(c.beta) * 180) / Math.PI;
-  c.drifting = c.speed > 45 && c.slipDeg > 9;
+  c.drifting = c.speed > 40 && c.slipDeg > 8;
 }
