@@ -198,26 +198,40 @@ export function buildWorld(track: BuiltTrack, renderer: THREE.WebGLRenderer, the
     const crownGeo = track3(new THREE.IcosahedronGeometry(1.15, 1));
     const trunkMat = track3(new THREE.MeshStandardMaterial({ color: 0x72543a, roughness: 0.95 }));
     const leafMat = track3(new THREE.MeshStandardMaterial({ color: 0x4d9a48, roughness: 0.92, vertexColors: true }));
-    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, 520);
-    const crowns = new THREE.InstancedMesh(crownGeo, leafMat, 520);
+    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, 1100);
+    const crowns = new THREE.InstancedMesh(crownGeo, leafMat, 1100);
+    const bushGeo = track3(new THREE.IcosahedronGeometry(0.42, 0));
+    const bushMat = track3(new THREE.MeshStandardMaterial({ color: 0x5b9e43, roughness: 1, vertexColors: true }));
+    const bushes = new THREE.InstancedMesh(bushGeo, bushMat, 2200);
     const dummy = new THREE.Object3D();
     let treeN = 0;
-    for (let i = 0; i < track.samples.length && treeN < 520; i += 7) {
+    let bushN = 0;
+    for (let i = 0; i < track.samples.length && treeN < 1100; i += 4) {
       const p = track.samples[i];
       for (const side of [-1, 1]) {
-        if (treeN >= 520) break;
+        if (treeN >= 1100) break;
         const off = side * (wallOff + 22 + rnd() * 48);
         const x = (p.x + p.nx * off) * S, z = (p.y + p.ny * off) * S;
         const scale = 0.7 + rnd() * 0.9;
         dummy.position.set(x, 0.72 * scale + p.h, z); dummy.scale.set(scale, scale, scale); dummy.rotation.y = rnd() * Math.PI * 2; dummy.updateMatrix(); trunks.setMatrixAt(treeN, dummy.matrix);
         dummy.position.set(x, 2.0 * scale + p.h, z); dummy.scale.set(1.0 * scale, 1.15 * scale, 1.0 * scale); dummy.updateMatrix(); crowns.setMatrixAt(treeN, dummy.matrix);
         const green = new THREE.Color().setHSL(0.27 + rnd() * 0.1, 0.45 + rnd() * 0.28, 0.34 + rnd() * 0.18);
-        crowns.setColorAt(treeN, green); treeN++;
+        crowns.setColorAt(treeN, green);
+        for (let j = 0; j < 2; j++) {
+          const bx = x + (rnd() - 0.5) * 3.2, bz = z + (rnd() - 0.5) * 3.2;
+          dummy.position.set(bx, 0.28 + p.h, bz);
+          const bs = 0.5 + rnd() * 0.8; dummy.scale.set(bs, bs * (0.6 + rnd() * 0.35), bs);
+          dummy.rotation.set(0, rnd() * Math.PI * 2, 0); dummy.updateMatrix(); bushes.setMatrixAt(bushN, dummy.matrix);
+          bushes.setColorAt(bushN, new THREE.Color().setHSL(0.26 + rnd() * 0.08, 0.48, 0.32 + rnd() * 0.16)); bushN++;
+        }
+        treeN++;
       }
     }
-    trunks.count = treeN; crowns.count = treeN; trunks.instanceMatrix.needsUpdate = true; crowns.instanceMatrix.needsUpdate = true;
+    trunks.count = treeN; crowns.count = treeN; bushes.count = bushN;
+    trunks.instanceMatrix.needsUpdate = true; crowns.instanceMatrix.needsUpdate = true; bushes.instanceMatrix.needsUpdate = true;
     if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
-    trunks.castShadow = true; crowns.castShadow = true; crowns.receiveShadow = true; group.add(trunks, crowns);
+    if (bushes.instanceColor) bushes.instanceColor.needsUpdate = true;
+    trunks.castShadow = true; crowns.castShadow = true; crowns.receiveShadow = true; group.add(trunks, crowns, bushes);
   }
 
   /* ------------------------------ shoulder/road ---------------------------- */
@@ -742,15 +756,15 @@ export function buildWorld(track: BuiltTrack, renderer: THREE.WebGLRenderer, the
 /** Mountain heightfield: the road is carved into a slope (hill on the inside, drop on the outside). */
 function buildTerrain(track: BuiltTrack, wallOff: number, rnd: () => number) {
   const b = track.bounds;
-  const pad = 900;
+  const pad = 1550;
   const minX = b.minX - pad, maxX = b.maxX + pad, minY = b.minY - pad, maxY = b.maxY + pad;
-  const RES = 190;
+  const RES = 220;
   const cxp = (b.minX + b.maxX) / 2;
   const cyp = (b.minY + b.maxY) / 2;
   const samples = track.samples;
   const N = samples.length;
   const minH = Math.min(...samples.map((p) => p.h));
-  const floor = minH - 28;
+  const floor = minH - 58;
   const phase = rnd() * 10;
 
   const heightAt = (x: number, y: number): number => {
@@ -774,18 +788,19 @@ function buildTerrain(track: BuiltTrack, wallOff: number, rnd: () => number) {
     const inside = Math.sign(lat) === insideSign;
     const base = p.h - 0.3;
     const e = Math.max(0, dist - (wallOff + 32)) * 0.1;
-    const n = Math.sin(x * 0.0042 + phase) * Math.cos(y * 0.0037 - phase) * 5 + Math.sin(x * 0.011 + y * 0.008) * 1.6;
+    const n = Math.sin(x * 0.0042 + phase) * Math.cos(y * 0.0037 - phase) * 9 + Math.sin(x * 0.011 + y * 0.008) * 3.2;
+    const ridges = Math.pow(Math.max(0, Math.sin(x * 0.0017 + phase) * Math.cos(y * 0.0014 - phase * 0.7)), 2) * 82;
     const fade = Math.min(1, e / 12);
-    if (inside) return Math.min(base + e * 0.75 + n * fade, base + 70);
-    return Math.max(floor, base - e * 0.45 + n * fade * 0.6);
+    if (inside) return Math.min(base + e * 0.9 + n * fade, base + 115);
+    return Math.max(floor, base - e * 0.55 + (n + ridges) * fade);
   };
 
   const pos: number[] = [];
   const col: number[] = [];
   const uv: number[] = [];
-  const grass = new THREE.Color("#2c4426");
-  const grass2 = new THREE.Color("#1f3320");
-  const rock = new THREE.Color("#55565c");
+  const grass = new THREE.Color("#4e8a3b");
+  const grass2 = new THREE.Color("#315f32");
+  const rock = new THREE.Color("#74766f");
   const heights: number[] = [];
   for (let j = 0; j <= RES; j++) {
     for (let i = 0; i <= RES; i++) {
