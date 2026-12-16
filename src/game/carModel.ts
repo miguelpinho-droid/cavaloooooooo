@@ -354,7 +354,8 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     body.add(bar(v3(P1, side), v3(P2, side), 0.05, 0.05, paint));
   }
   // Dark headliner (seen from inside).
-  body.add(mesh(box(1.05, 0.01, zh(1.3) * 2 - 0.04), interior, (P1.x + P2.x) / 2, 1.3, 0, false));
+  const headliner = mesh(box(1.05, 0.01, zh(1.3) * 2 - 0.04), interior, (P1.x + P2.x) / 2, 1.3, 0, false);
+  body.add(headliner);
   // Roof panel.
   const roofW = zh(1.32) * 2 + 0.06;
   const roof = mesh(rbox(1.08, 0.06, roofW, 0.03), paint, (P1.x + P2.x) / 2, 1.345, 0);
@@ -457,10 +458,10 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   const gaugeTex = new THREE.CanvasTexture(gaugeCanvas);
   gaugeTex.colorSpace = THREE.SRGBColorSpace;
   const gaugeMat = new THREE.MeshBasicMaterial({ map: gaugeTex, toneMapped: false });
-  body.add(mesh(rbox(0.14, 0.04, 0.44, 0.02), interior, 0.52, 1.205, 0.34, false)); // compact instrument hood behind wheel
-  body.add(mesh(rbox(0.12, 0.1, 0.42, 0.025), darkTrim, 0.56, 1.12, 0.34, false));
-  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.15), gaugeMat);
-  gauge.position.set(0.475, 1.13, 0.34);
+  body.add(mesh(rbox(0.12, 0.03, 0.4, 0.015), interior, 0.52, 1.15, 0.34, false)); // low, compact instrument brow
+  body.add(mesh(rbox(0.1, 0.075, 0.38, 0.02), darkTrim, 0.56, 1.07, 0.34, false));
+  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.14), gaugeMat);
+  gauge.position.set(0.475, 1.08, 0.34);
   gauge.rotation.y = -Math.PI / 2;
   gauge.rotateX(-0.22);
   body.add(gauge);
@@ -555,10 +556,10 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     }
   };
   const eye = new THREE.Object3D();
-  eye.position.set(-0.3, 1.19, 0.34);
+  eye.position.set(-0.08, 1.15, 0.34);
   body.add(eye);
   const eyeTarget = new THREE.Object3D();
-  eyeTarget.position.set(8, 0.9, 0.34);
+  eyeTarget.position.set(8, 1.02, 0.34);
   body.add(eyeTarget);
 
   if (kit === "wide" || kit === "offroad") {
@@ -800,6 +801,9 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     },
     setCockpitView(on: boolean) {
       cockpit = on;
+      // Hide the ceiling surfaces only from the driver's camera so they don't block the windshield.
+      roof.visible = !on;
+      headliner.visible = !on;
       helmet.visible = !on;
       torso.visible = !on;
       for (const a of arms) a.upper.visible = !on;

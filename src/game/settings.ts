@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS: Settings = {
   gearbox: "auto",
   steering: "normal",
   countersteer: "assist",
-  tractionControl: "sport",
+  tractionControl: "off",
   quality: "high",
 };
 
