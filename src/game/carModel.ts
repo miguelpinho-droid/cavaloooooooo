@@ -55,17 +55,17 @@ function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 
 /* -------------------------------- body shape -------------------------------- */
 
 function sideProfile(): Array<[number, number]> {
-  // Boxy R32-style notchback: squared nose, flat hood, tall flat trunk deck.
+  // Nissan GT-R R35-inspired fastback coupe: low nose, long hood, swept roof and broad haunches.
   const s = new THREE.Shape();
   s.moveTo(2.2, 0.3);
-  s.lineTo(2.28, 0.42);
-  s.quadraticCurveTo(2.3, 0.63, 2.17, 0.67);
-  s.lineTo(1.0, 0.8);
-  s.lineTo(-1.45, 0.87);
-  s.lineTo(-2.1, 0.92);
-  s.quadraticCurveTo(-2.26, 0.92, -2.27, 0.8);
-  s.lineTo(-2.28, 0.42);
-  s.lineTo(-2.18, 0.3);
+  s.lineTo(2.34, 0.4);
+  s.quadraticCurveTo(2.35, 0.58, 2.18, 0.64);
+  s.lineTo(1.0, 0.76);
+  s.quadraticCurveTo(0.55, 0.82, 0.12, 0.86);
+  s.lineTo(-1.45, 0.82);
+  s.quadraticCurveTo(-2.12, 0.78, -2.25, 0.65);
+  s.lineTo(-2.28, 0.4);
+  s.lineTo(-2.16, 0.3);
   s.lineTo(-1.78, 0.3);
   s.absarc(-1.3, 0.34, 0.47, Math.PI, 0, true);
   s.lineTo(0.83, 0.3);
@@ -318,6 +318,14 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     body.add(mesh(box(4.0, 0.09, 0.05), plastic, 0, 0.33, side * 0.82, false));
   }
 
+  /* GT-R R35 body cues: sculpted hood vents, wide side gills and low aero skirts. */
+  for (const side of [1, -1]) {
+    body.add(mesh(rbox(0.25, 0.018, 0.14, 0.025), trim, 1.08, 0.79, side * 0.39, false));
+    for (let fin = 0; fin < 3; fin++) body.add(mesh(box(0.025, 0.12, 0.018), chrome, 0.46 - fin * 0.1, 0.59, side * 0.825, false));
+    body.add(mesh(rbox(1.65, 0.07, 0.08, 0.025), plastic, -0.12, 0.31, side * 0.82, false));
+  }
+  body.add(mesh(rbox(0.22, 0.025, 0.32, 0.02), trim, 1.35, 0.81, 0, false));
+
   /* greenhouse */
   const P0 = new THREE.Vector2(0.95, 0.85);
   const P1 = new THREE.Vector2(0.16, 1.31);
@@ -449,10 +457,10 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   const gaugeTex = new THREE.CanvasTexture(gaugeCanvas);
   gaugeTex.colorSpace = THREE.SRGBColorSpace;
   const gaugeMat = new THREE.MeshBasicMaterial({ map: gaugeTex, toneMapped: false });
-  body.add(mesh(rbox(0.2, 0.05, 0.5, 0.025), interior, 0.52, 1.215, 0.34, false)); // hood
-  body.add(mesh(rbox(0.16, 0.14, 0.48, 0.04), darkTrim, 0.56, 1.14, 0.34, false));
-  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.16), gaugeMat);
-  gauge.position.set(0.475, 1.15, 0.34);
+  body.add(mesh(rbox(0.22, 0.06, 0.56, 0.025), interior, 0.52, 1.31, 0.34, false)); // raised cluster hood, visible over the wheel
+  body.add(mesh(rbox(0.18, 0.16, 0.54, 0.04), darkTrim, 0.56, 1.23, 0.34, false));
+  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.2), gaugeMat);
+  gauge.position.set(0.475, 1.25, 0.34);
   gauge.rotation.y = -Math.PI / 2;
   gauge.rotateX(-0.22);
   body.add(gauge);
@@ -566,7 +574,7 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     body.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 14).rotateZ(Math.PI / 2), headMat, 2.2, 0.6, z + 0.09, false));
     body.add(mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 14).rotateZ(Math.PI / 2), headMat, 2.2, 0.6, z - 0.08, false));
     body.add(mesh(rbox(0.05, 0.16, 0.42, 0.02), lens, 2.21, 0.6, z, false));
-    // R32-style quad round tail lights.
+    // GT-R signature: quad circular LED tail lamps.
     for (const tz of [0.36, 0.63]) {
       const zz = Math.sign(z) * tz;
       body.add(mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.04, 22).rotateZ(Math.PI / 2), tailMat, -2.255, 0.73, zz, false));
@@ -583,7 +591,8 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     body.add(mesh(box(0.005, 0.07, 0.13), chrome, 0.655, 1.0, side * 0.92, false));
   }
   body.add(mesh(rbox(0.04, 0.2, 1.5, 0.02), plastic, -2.265, 0.73, 0, false)); // rear black garnish panel
-  body.add(mesh(rbox(0.06, 0.12, 0.62, 0.02), plastic, 2.2, 0.47, 0, false)); // grille
+  body.add(mesh(rbox(0.075, 0.2, 1.12, 0.045), plastic, 2.2, 0.47, 0, false)); // wide GT-R signature front grille
+  body.add(mesh(rbox(0.035, 0.045, 0.16, 0.015), new THREE.MeshStandardMaterial({ color: 0xd71936, metalness: 0.3, roughness: 0.38, emissive: 0x4b0010 }), 2.245, 0.49, 0.02, false)); // small GT-R badge
   for (const z of [0.6, -0.6]) {
     body.add(mesh(box(0.02, 0.018, 0.3), headMat, 2.215, 0.52, z, false)); // DRL strip
     body.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12).rotateZ(Math.PI / 2), headMat, 2.24, 0.34, z * 1.08, false)); // fog light

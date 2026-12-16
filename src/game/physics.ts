@@ -19,7 +19,7 @@ export const G = 98;
 const FRONT = 13;
 const REAR = 13;
 const WHEELBASE = FRONT + REAR;
-const TIRE_K = 5.0;
+const TIRE_K = 4.25;
 
 export interface CarPhys {
   x: number;
@@ -102,10 +102,10 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   const gripSteer = Math.min(0.55 / (1 + Math.max(0, u) / 300), Math.atan((WHEELBASE * 200) / (uf * uf)) + 0.1) * (0.85 + 0.15 * sm);
   // Extra steering while sliding is capped: the angle kit adds countersteer range, not over-rotation.
   // (Cap um pouco maior + resposta mais rápida = carro menos “duro” pra corrigir o drift.)
-  const inputMax = gripSteer + (Math.min(st.steerLock * 0.68, 0.52) - gripSteer) * sliding;
-  let target = c.steerIn * inputMax + (u > 35 ? beta * 0.82 : 0);
+  const inputMax = gripSteer + (Math.min(st.steerLock * 0.78, 0.62) - gripSteer) * sliding;
+  let target = c.steerIn * inputMax + (u > 30 ? beta * 1.0 : 0);
   target = clamp(target, -st.steerLock, st.steerLock);
-  const rate = 12 + sliding * 8;
+  const rate = 14 + sliding * 9;
   c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
 
   /* ------------------------- loads & grip limits ---------------------- */
@@ -157,12 +157,12 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
 
   // Momentum assist: throttle keeps the slide alive instead of scrubbing speed.
   // Small momentum help + tyre scrub: sliding bleeds speed so the car tightens its line.
-  const momentum = 10 * c.throttle * sliding;
-  const scrub = 0.28 * sliding * Math.max(0, u);
+  const momentum = 14 * c.throttle * sliding;
+  const scrub = 0.2 * sliding * Math.max(0, u);
 
   let axL = fxRear + reverse + momentum - scrub + slopeA - fyF * sinS - brake * brakeDir - resist + v * c.yaw;
   let ayL = fyF * cosS + fyR - u * c.yaw;
-  let yawAcc = (FRONT * fyF * cosS - REAR * fyR) / inertia - (0.7 + 1.2 * sliding) * c.yaw;
+  let yawAcc = (FRONT * fyF * cosS - REAR * fyR) / inertia - (0.58 + 0.82 * sliding) * c.yaw;
 
   // Slip-rate damping: resist the slide angle growing/collapsing too fast.
   const dBeta = (beta - c.prevBeta) / Math.max(dt, 1e-4);
@@ -213,5 +213,5 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   c.speed = Math.hypot(u, v);
   c.beta = c.speed > 25 ? Math.atan2(v, Math.abs(u)) : 0;
   c.slipDeg = (Math.abs(c.beta) * 180) / Math.PI;
-  c.drifting = c.speed > 85 && c.slipDeg > 12;
+  c.drifting = c.speed > 55 && c.slipDeg > 9;
 }

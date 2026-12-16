@@ -8,10 +8,11 @@ import type { CarBuild } from "../game/types";
 interface CarPreviewProps {
   build: CarBuild;
   className?: string;
+  transparent?: boolean;
 }
 
 /** Showroom turntable with drag-to-rotate. */
-export function CarPreview({ build, className }: CarPreviewProps) {
+export function CarPreview({ build, className, transparent = false }: CarPreviewProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const api = useRef<{ setBuild: (b: CarBuild) => void } | null>(null);
 
@@ -51,8 +52,9 @@ export function CarPreview({ build, className }: CarPreviewProps) {
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
+    floor.visible = !transparent;
     scene.add(floor);
-    const glowTex = radialTexture("rgba(56,189,248,0.55)", "rgba(56,189,248,0)");
+    const glowTex = radialTexture("rgba(163,230,53,0.42)", "rgba(163,230,53,0)");
     const ring = new THREE.Mesh(
       new THREE.PlaneGeometry(9, 9),
       new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
@@ -60,7 +62,7 @@ export function CarPreview({ build, className }: CarPreviewProps) {
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.01;
     scene.add(ring);
-    const edge = new THREE.Mesh(new THREE.RingGeometry(3.6, 3.66, 96), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    const edge = new THREE.Mesh(new THREE.RingGeometry(3.6, 3.66, 96), new THREE.MeshBasicMaterial({ color: 0xa3e635 }));
     edge.rotation.x = -Math.PI / 2;
     edge.position.y = 0.015;
     scene.add(edge);
@@ -74,7 +76,7 @@ export function CarPreview({ build, className }: CarPreviewProps) {
     const rim = new THREE.DirectionalLight(0xbfd4ff, 0.9);
     rim.position.set(-5, 3, -4);
     scene.add(rim);
-    const fill = new THREE.DirectionalLight(0x38bdf8, 1.1);
+    const fill = new THREE.DirectionalLight(0x9ce65b, 0.85);
     fill.position.set(-4, 2, 5);
     scene.add(fill);
 
