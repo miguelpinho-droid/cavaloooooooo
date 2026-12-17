@@ -323,7 +323,7 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     door.userData.installPivot = [0.52, 0.64, side * 0.79];
     body.add(door);
   }
-  const trunkLid = mesh(rbox(0.48, 0.018, 1.12, 0.045), paint, -1.78, 0.825, 0);
+  const trunkLid = mesh(rbox(0.48, 0.014, 1.08, 0.035), paint, -1.78, 0.77, 0);
   trunkLid.name = "RearDeck_TrunkLid_HingePivot";
   trunkLid.userData.installPivot = [-1.48, 0.84, 0];
   body.add(trunkLid);
@@ -334,9 +334,13 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     flare.castShadow = true;
     body.add(flare);
   }
-  // Dark interior floor & bulkhead behind the glass.
-  body.add(mesh(box(2.35, 0.03, 1.38), interior, -0.25, 0.9, 0, false));
-  body.add(mesh(box(4.2, 0.08, 1.45), trim, 0, 0.3, 0, false));
+  // Low cabin floor and transmission tunnel; keep these below the dashboard line.
+  const cabinFloor = mesh(box(4.2, 0.08, 1.45), trim, 0, 0.3, 0, false);
+  cabinFloor.name = "CabinFloor_Main";
+  body.add(cabinFloor);
+  const transmissionTunnel = mesh(rbox(1.45, 0.2, 0.28, 0.08), interior, -0.1, 0.43, 0, false);
+  transmissionTunnel.name = "CenterTransmissionTunnel";
+  body.add(transmissionTunnel);
   // Wheel-well liners.
   for (const x of [1.3, -1.3]) {
     const well = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 1.5, 20, 1, true, -Math.PI / 2, Math.PI), new THREE.MeshStandardMaterial({ color: 0x08090b, side: THREE.DoubleSide }));
@@ -446,12 +450,19 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   body.add(mesh(rbox(0.9, 0.12, 0.2, 0.03), darkTrim, 0.05, 0.93, 0, false)); // console
   body.add(mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.09, 8), chrome, 0.12, 1.02, 0.04, false)); // shifter
   body.add(mesh(new THREE.SphereGeometry(0.022, 12, 10), darkTrim, 0.12, 1.07, 0.04, false));
+  const cockpitOccluders: THREE.Object3D[] = [];
   for (const z of [0.34, -0.34]) {
     const seat = mesh(rbox(0.13, 0.38, 0.38, 0.06), seatMat, -0.5, 1.06, z, false);
+    seat.name = `SeatBack_${z > 0 ? "Driver" : "Passenger"}`;
     seat.rotation.z = -0.15;
     body.add(seat);
-    body.add(mesh(rbox(0.1, 0.11, 0.22, 0.045), seatMat, -0.54, 1.25, z, false));
-    body.add(mesh(rbox(0.42, 0.08, 0.38, 0.04), seatMat, -0.32, 0.93, z, false));
+    const headrest = mesh(rbox(0.1, 0.11, 0.22, 0.045), seatMat, -0.54, 1.25, z, false);
+    headrest.name = `Headrest_${z > 0 ? "Driver" : "Passenger"}`;
+    body.add(headrest);
+    const cushion = mesh(rbox(0.42, 0.08, 0.38, 0.04), seatMat, -0.32, 0.93, z, false);
+    cushion.name = `SeatCushion_${z > 0 ? "Driver" : "Passenger"}`;
+    body.add(cushion);
+    cockpitOccluders.push(seat, headrest, cushion);
   }
   // Cinto de 4 pontos vermelho no banco do passageiro (o do motorista fica sob o piloto).
   {
@@ -604,17 +615,25 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     }
   };
   const eye = new THREE.Object3D();
-  eye.position.set(-0.08, 1.27, 0.34);
+  eye.position.set(0.16, 1.19, 0.34);
   body.add(eye);
   const eyeTarget = new THREE.Object3D();
-  eyeTarget.position.set(8, 1.14, 0.34);
+  eyeTarget.position.set(8, 1.17, 0.34);
   body.add(eyeTarget);
 
   if (kit === "wide" || kit === "offroad") {
-    // Roll cage hoop.
-    const cage = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.8, roughness: 0.35 });
-    for (const z of [0.55, -0.55]) body.add(bar(new THREE.Vector3(-0.7, 0.92, z), new THREE.Vector3(-0.7, 1.26, z), 0.035, 0.035, cage));
-    body.add(bar(new THREE.Vector3(-0.7, 1.26, 0.55), new THREE.Vector3(-0.7, 1.26, -0.55), 0.035, 0.035, cage));
+    // Rear safety hoop; keep it behind the driver and out of the forward sightline.
+    const cage = new THREE.MeshStandardMaterial({ color: 0x707781, metalness: 0.72, roughness: 0.4 });
+    for (const z of [0.55, -0.55]) {
+      const tube = bar(new THREE.Vector3(-0.92, 0.92, z), new THREE.Vector3(-0.92, 1.26, z), 0.022, 0.022, cage);
+      tube.name = `RollCage_RearPillar_${z > 0 ? "Right" : "Left"}`;
+      body.add(tube);
+      cockpitOccluders.push(tube);
+    }
+    const crossbar = bar(new THREE.Vector3(-0.92, 1.26, 0.55), new THREE.Vector3(-0.92, 1.26, -0.55), 0.022, 0.022, cage);
+    crossbar.name = "RollCage_RearCrossbar";
+    body.add(crossbar);
+    cockpitOccluders.push(crossbar);
   }
 
   /* lights, grille, plate, exhaust, mirrors */
@@ -932,9 +951,11 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     },
     setCockpitView(on: boolean) {
       cockpit = on;
-      // Hide the ceiling surfaces only from the driver's camera so they don't block the windshield.
-      roof.visible = !on;
-      headliner.visible = !on;
+      // Keep the complete roof and headliner in first person. Hide only the
+      // driver model parts that would intersect the close camera, plus rear cage.
+      roof.visible = true;
+      headliner.visible = true;
+      for (const occluder of cockpitOccluders) occluder.visible = !on;
       helmet.visible = !on;
       torso.visible = !on;
       for (const a of arms) {
