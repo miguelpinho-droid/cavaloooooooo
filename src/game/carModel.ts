@@ -405,13 +405,19 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     body.add(bar(v3(P1, side), v3(P2, side), 0.05, 0.05, paint));
   }
   // Dark headliner (seen from inside).
-  const headliner = mesh(box(1.05, 0.01, zh(1.3) * 2 - 0.04), interior, (P1.x + P2.x) / 2, 1.3, 0, false);
+  // Compact roof panel ends behind the driver's eye line; the header joins the
+  // A-pillars so the canopy remains present without covering the windshield view.
+  const roofCenterX = -0.31;
+  const headliner = mesh(box(0.86, 0.018, zh(1.3) * 2 - 0.04), interior, roofCenterX, 1.3, 0, false);
+  headliner.name = "RoofHeadliner";
   body.add(headliner);
-  // Roof panel.
   const roofW = zh(1.32) * 2 + 0.06;
-  const roof = mesh(rbox(1.08, 0.06, roofW, 0.03), paint, (P1.x + P2.x) / 2, 1.345, 0);
-  roof.rotation.z = Math.atan2(P2.y - P1.y, P2.x - P1.x) + Math.PI;
+  const roof = mesh(rbox(0.86, 0.06, roofW, 0.03), paint, roofCenterX, 1.345, 0);
+  roof.name = "RoofPanel";
   body.add(roof);
+  const windshieldHeader = mesh(rbox(0.045, 0.045, 1.32, 0.02), paint, 0.12, 1.305, 0, false);
+  windshieldHeader.name = "WindshieldUpperHeader";
+  body.add(windshieldHeader);
 
   /* exhaust tips — o visual muda com a peça de escapamento */
   {
@@ -516,29 +522,31 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   const gaugeTex = new THREE.CanvasTexture(gaugeCanvas);
   gaugeTex.colorSpace = THREE.SRGBColorSpace;
   const gaugeMat = new THREE.MeshBasicMaterial({ map: gaugeTex, toneMapped: false });
-  body.add(mesh(rbox(0.12, 0.03, 0.4, 0.015), interior, 0.52, 1.15, 0.34, false)); // low, compact instrument brow
-  body.add(mesh(rbox(0.1, 0.075, 0.38, 0.02), darkTrim, 0.56, 1.07, 0.34, false));
-  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.13), gaugeMat);
-  gauge.position.set(0.515, 1.075, 0.34);
+  body.add(mesh(rbox(0.12, 0.03, 0.62, 0.015), interior, 0.62, 1.2, 0.34, false)); // raised, driver-facing binnacle
+  body.add(mesh(rbox(0.1, 0.22, 0.64, 0.035), darkTrim, 0.62, 1.17, 0.34, false));
+  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.2), gaugeMat);
+  gauge.name = "WorkingSpeedAndRpmInstrumentCluster";
+  gauge.position.set(0.565, 1.17, 0.34);
   gauge.rotation.y = -Math.PI / 2;
   gauge.rotateX(-0.22);
   body.add(gauge);
   // Steering column + Nissan-style 4-spoke wheel.
   const wheelMount = new THREE.Group();
-  wheelMount.position.set(0.42, 1.02, 0.34);
-  wheelMount.rotation.z = 0.18;
+  wheelMount.position.set(0.42, 1.01, 0.34);
+  wheelMount.rotation.z = 0;
   body.add(wheelMount);
-  body.add(bar(new THREE.Vector3(0.46, 1.03, 0.34), new THREE.Vector3(0.64, 1.055, 0.34), 0.035, 0.035, darkTrim));
+  body.add(bar(new THREE.Vector3(0.46, 1.01, 0.34), new THREE.Vector3(0.64, 1.015, 0.34), 0.03, 0.03, darkTrim));
   const wheelSpin = new THREE.Group();
   wheelMount.add(wheelSpin);
   const rimMat = new THREE.MeshStandardMaterial({ color: 0x232428, roughness: 0.6 });
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.014, 12, 32), rimMat);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.018, 12, 40), rimMat);
+  rim.name = "SteeringWheel_R35";
   rim.rotation.y = Math.PI / 2;
   wheelSpin.add(rim);
   const spokeMat = new THREE.MeshStandardMaterial({ color: 0x3a3c42, roughness: 0.55 });
   for (const a of [0, Math.PI, -Math.PI * 0.62, -Math.PI * 0.38]) {
     const sp = new THREE.Mesh(rbox(0.018, 0.07, 0.032, 0.008), spokeMat);
-    sp.position.set(0, Math.sin(a) * 0.055, Math.cos(a) * 0.055);
+    sp.position.set(0, Math.sin(a) * 0.09, Math.cos(a) * 0.09);
     sp.rotation.x = -a + Math.PI / 2;
     wheelSpin.add(sp);
   }
@@ -567,7 +575,7 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   const hands: THREE.Object3D[] = [];
   for (const side of [-1, 1]) {
     const hand = new THREE.Group();
-    hand.position.set(-0.012, 0.034, side * 0.067);
+    hand.position.set(-0.012, 0.045, side * 0.105);
     hand.add(new THREE.Mesh(rbox(0.034, 0.045, 0.032, 0.012), gloveMat)); // compact palms wrap at 10 and 2
     const fingers = new THREE.Mesh(rbox(0.02, 0.04, 0.03, 0.009), gloveMat);
     fingers.position.set(0.03, 0.0, side * -0.004);
@@ -615,7 +623,7 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     }
   };
   const eye = new THREE.Object3D();
-  eye.position.set(0.16, 1.19, 0.34);
+  eye.position.set(0.22, 1.18, 0.34);
   body.add(eye);
   const eyeTarget = new THREE.Object3D();
   eyeTarget.position.set(8, 1.17, 0.34);
@@ -1007,7 +1015,7 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
         g.arc(cx, cy, 9, 0, Math.PI * 2);
         g.fill();
       };
-      dial(104, 13, kmh / 260, 99, "km/h x20");
+      dial(104, 13, kmh / 260, 99, "km/h");
       dial(408, 8, rpm, 7, "RPM x1000");
       g.textAlign = "center";
       g.fillStyle = "#e0f2fe";
