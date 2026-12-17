@@ -135,7 +135,9 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   let drive = 0;
   if (c.throttle > 0.02) {
     drive = (Math.min(st.power / Math.max(Math.abs(u), 40), st.torque) * c.throttle) / st.weight;
-    drive *= 1 - (1 - st.diffSlide) * rearSlide;
+    // A freer differential costs only a little drive under slide; don't make
+    // initiation bog the engine. Locked/LSD setups retain more wheel torque.
+    drive *= 1 - (1 - st.diffSlide) * rearSlide * 0.18;
     drive *= surf.driveMul ?? 1;
   }
   const tc = surf.tractionControl ?? "off";
@@ -182,7 +184,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
 
   // Momentum assist: throttle keeps the slide alive instead of scrubbing speed.
   // Small momentum help + tyre scrub: sliding bleeds speed so the car tightens its line.
-  const momentum = 22 * c.throttle * sliding;
+  const momentum = 4 * c.throttle * sliding;
   // Sliding scrubs some speed for weight/tyre feel, but must not stall a healthy drift.
   const scrub = 0.07 * sliding * Math.max(0, u);
 
@@ -206,7 +208,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   // Handbrake flick: a controlled rotation kick when the handbrake is pulled at speed.
   if (c.hb > 0.5 && hbPrev <= 0.5 && speed > 65) {
     const dir = c.steerIn !== 0 ? Math.sign(c.steerIn) : Math.sign(c.yaw);
-    if (dir !== 0) c.yaw += dir * 0.45 * clamp(1 - absBeta / 0.6, 0, 1);
+    if (dir !== 0) c.yaw += dir * 0.16 * clamp(1 - absBeta / 0.6, 0, 1);
   }
   if (c.hb > 0.3) c.yaw = clamp(c.yaw, -2.4, 2.4);
 

@@ -196,6 +196,8 @@ export class DriftEngine3D {
   private hazardLit = false;
   private night = false;
   private camPos = new THREE.Vector3();
+  private cockpitCamPos = new THREE.Vector3();
+  private cockpitCamReady = false;
   private shake = 0;
   private roll = 0;
   private pitch = 0;
@@ -553,6 +555,7 @@ export class DriftEngine3D {
 
   toggleCamera(): void {
     this.camMode = this.camMode === "chase" ? "cockpit" : "chase";
+    this.cockpitCamReady = false;
     this.model.setCockpitView(this.camMode === "cockpit");
     this.camPos.set(0, 0, 0);
     this.pushToast(this.camMode === "cockpit" ? "PRIMEIRA PESSOA" : "TERCEIRA PESSOA", "#ffffff");
@@ -1620,18 +1623,28 @@ export class DriftEngine3D {
       this.model.root.updateMatrixWorld(true);
       const eye = this.model.eye.getWorldPosition(new THREE.Vector3());
       const tgt = this.model.eyeTarget.getWorldPosition(new THREE.Vector3());
-      // Ao iniciar o drift, a câmera interna acompanha a trajetória (não só o nariz do carro).
+      // The driver's head mostly follows the chassis; a small, damped look-ahead
+      // toward the travel vector gives drift awareness without turning the view sideways.
       const velA = Math.atan2(c.vy, c.vx);
-      const driftBlend = c.speed > 35 ? clamp(c.driftVis * clamp((Math.abs(c.slipDeg) - 3) / 18, 0, 1), 0, 0.98) : 0;
-      const lookYaw = c.angle + wrapPi(velA - c.angle) * driftBlend;
-      this.camYaw += wrapPi(lookYaw - this.camYaw) * (1 - Math.exp(-(driftBlend > 0.08 ? 9 : 5) * dt));
-      const lookDist = Math.max(2.2, tgt.distanceTo(eye));
+      const slipBlend = c.speed > 35 ? clamp(c.driftVis * clamp((Math.abs(c.slipDeg) - 3) / 22, 0, 1), 0, 0.32) : 0;
+      const lookYaw = c.angle + wrapPi(velA - c.angle) * slipBlend;
+      this.camYaw += wrapPi(lookYaw - this.camYaw) * (1 - Math.exp(-(slipBlend > 0.04 ? 4.2 : 3.2) * dt));
+      const lookDist = Math.max(3.5, tgt.distanceTo(eye));
       tgt.set(eye.x + Math.cos(this.camYaw) * lookDist, tgt.y, eye.z + Math.sin(this.camYaw) * lookDist);
-      const sh = this.shake * this.shake * 0.06;
-      this.camera.position.set(eye.x + (Math.random() - 0.5) * sh, eye.y + (Math.random() - 0.5) * sh, eye.z);
+      // Gentle inertial head movement from lateral load, with no random camera jitter.
+      const lateralLoad = clamp((c.yaw * c.speed) / 700, -1, 1);
+      const sideX = -Math.sin(c.angle), sideZ = Math.cos(c.angle);
+      const targetEye = eye.clone().add(new THREE.Vector3(sideX * -lateralLoad * 0.025, 0, sideZ * -lateralLoad * 0.025));
+      if (!this.cockpitCamReady) {
+        this.cockpitCamPos.copy(targetEye);
+        this.cockpitCamReady = true;
+      } else {
+        this.cockpitCamPos.lerp(targetEye, 1 - Math.exp(-12 * dt));
+      }
+      this.camera.position.copy(this.cockpitCamPos);
       this.camera.lookAt(tgt);
-      if (driftBlend > 0.05) this.camera.rotateZ(-Math.sign(c.beta) * driftBlend * 0.012);
-      const fov = 65 + clamp(c.speed / 650, 0, 1) * 5;
+      this.camera.rotateZ(-lateralLoad * 0.012);
+      const fov = 63 + clamp(c.speed / 800, 0, 1) * 3;
       if (Math.abs(this.camera.fov - fov) > 0.05 || this.camera.near !== 0.05) {
         this.camera.fov = fov;
         this.camera.near = 0.05;
