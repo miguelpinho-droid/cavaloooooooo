@@ -121,7 +121,10 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   const df = st.downforce * Math.min(1.6, (Math.max(0, u) / 560) ** 2);
   const fMaxF = st.gripF * surf.grip * nF * (1 - lateralLoad * 0.28);
   let fMaxR = st.gripR * surf.grip * nR * (1 + df) * (1 - lateralLoad * 0.18);
-  fMaxR *= 1 - c.hb * (1 - st.handbrake);
+  // Handbrake is a brief rear-axle release, not a full stop: cap the grip
+  // reduction and deceleration so an initiation keeps forward momentum.
+  const handbrakeRelease = clamp((1 - st.handbrake) * 0.58, 0, 0.58);
+  fMaxR *= 1 - c.hb * handbrakeRelease;
   // Progressive rear-grip fade under lateral load lets throttle sustain a slide
   // instead of the rear tires snapping back into a rigid grip state.
   fMaxR *= 1 - 0.16 * sliding;
@@ -153,7 +156,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
     else reverse = -48 * c.brake;
   }
   // Handbrake breaks rear grip first; it should initiate rotation, not stop the whole car.
-  if (u > 5) brake += 4 * c.hb;
+  if (u > 5) brake += 1.15 * c.hb;
 
   // Smooth traction circle: the rear never loses all side grip at once (no snap).
   // Piso de agarre traseiro um pouco maior: segura a linha do drift sem “lavar”
@@ -179,8 +182,9 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
 
   // Momentum assist: throttle keeps the slide alive instead of scrubbing speed.
   // Small momentum help + tyre scrub: sliding bleeds speed so the car tightens its line.
-  const momentum = 14 * c.throttle * sliding;
-  const scrub = 0.2 * sliding * Math.max(0, u);
+  const momentum = 22 * c.throttle * sliding;
+  // Sliding scrubs some speed for weight/tyre feel, but must not stall a healthy drift.
+  const scrub = 0.07 * sliding * Math.max(0, u);
 
   let axL = fxRear + reverse + momentum - scrub + slopeA - fyF * sinS - brake * brakeDir - resist + v * c.yaw;
   let ayL = fyF * cosS + fyR - u * c.yaw;

@@ -48,13 +48,13 @@ export function CarPreview({ build, className, transparent = false }: CarPreview
     // Floor + glow ring.
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(6, 64),
-      new THREE.MeshStandardMaterial({ color: 0x0d1222, metalness: 0.15, roughness: 0.7 }),
+      new THREE.MeshStandardMaterial({ color: 0x17110d, metalness: 0.22, roughness: 0.55 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     floor.visible = !transparent;
     scene.add(floor);
-    const glowTex = radialTexture("rgba(163,230,53,0.42)", "rgba(163,230,53,0)");
+    const glowTex = radialTexture("rgba(249,115,22,0.4)", "rgba(249,115,22,0)");
     const ring = new THREE.Mesh(
       new THREE.PlaneGeometry(9, 9),
       new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
@@ -62,7 +62,7 @@ export function CarPreview({ build, className, transparent = false }: CarPreview
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.01;
     scene.add(ring);
-    const edge = new THREE.Mesh(new THREE.RingGeometry(3.6, 3.66, 96), new THREE.MeshBasicMaterial({ color: 0xa3e635 }));
+    const edge = new THREE.Mesh(new THREE.RingGeometry(3.6, 3.66, 96), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
     edge.rotation.x = -Math.PI / 2;
     edge.position.y = 0.015;
     scene.add(edge);
