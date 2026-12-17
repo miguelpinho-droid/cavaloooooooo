@@ -76,6 +76,7 @@ export type PartCategory =
   | "brakes"
   | "exhaust"
   | "spoiler"
+  | "hood"
   | "bodykit"
   | "rims"
   | "neon";
@@ -94,6 +95,8 @@ export interface CarBuild {
   tires: string;
   suspension: string;
   spoiler: string;
+  /** Optional on old saves; resolves to the factory hood. */
+  hood?: string;
   bodykit: string;
   rims: string;
   neon: string;

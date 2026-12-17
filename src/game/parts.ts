@@ -40,7 +40,8 @@ export const CATEGORIES: Array<{ id: PartCategory; label: string; short: string;
   { id: "angle", label: "Kit de Ângulo", short: "Ângulo", group: "perf" },
   { id: "brakes", label: "Freios", short: "Freios", group: "perf" },
   { id: "exhaust", label: "Escapamento", short: "Escape", group: "perf" },
-  { id: "spoiler", label: "Aerofólio", short: "Aero", group: "visual" },
+  { id: "spoiler", label: "Aerofólio", short: "Asa", group: "visual" },
+  { id: "hood", label: "Capô e Decoração", short: "Capô", group: "visual" },
   { id: "bodykit", label: "Kit de Carroceria", short: "Kit", group: "visual" },
   { id: "rims", label: "Rodas", short: "Rodas", group: "visual" },
   { id: "neon", label: "Neon", short: "Neon", group: "visual" },
@@ -231,6 +232,19 @@ export const PARTS: PartDef[] = [
     apply: (s) => { s.downforce += 0.15; s.drag *= 1.05; s.driftBonus += 0.05; },
     visual: { type: "ta" },
   },
+  {
+    id: "spoiler:aero", category: "spoiler", name: "Aero GT-R Completo", tag: "GRIP",
+    desc: "Asa traseira, splitter dianteiro e canards para deixar o GT-R com visual de pista.", price: 7200,
+    apply: (s) => { s.downforce += 0.13; s.drag *= 1.035; },
+    visual: { type: "aero" },
+  },
+
+  /* ---------------------------- hood & graphics -------------------------- */
+  { id: "hood:stock", category: "hood", name: "Capô Original GT-R", desc: "Capô de fábrica com linhas esculpidas.", price: 0, visual: { type: "stock" } },
+  { id: "hood:vented", category: "hood", name: "Capô Ventilado", tag: "VISUAL", desc: "Duas saídas de ar esportivas para um visual de pista.", price: 1900, visual: { type: "vented" } },
+  { id: "hood:bulge", category: "hood", name: "Capô Power Bulge", tag: "VISUAL", desc: "Domínio central elevado inspirado nos GT-R preparados.", price: 2300, visual: { type: "bulge" } },
+  { id: "hood:carbon", category: "hood", name: "Capô de Fibra de Carbono", tag: "VISUAL", desc: "Painel escuro de carbono com extratores laterais.", price: 3200, visual: { type: "carbon" } },
+  { id: "hood:graphic", category: "hood", name: "Capô com Grafismo", tag: "VISUAL", desc: "Faixas de competição discretas sobre o capô.", price: 1200, visual: { type: "graphic" } },
 
   /* ------------------------------- bodykit ------------------------------- */
   { id: "bodykit:stock", category: "bodykit", name: "Carroceria Original", desc: "Visual original de fábrica.", price: 0, visual: { type: "stock" } },
@@ -266,6 +280,11 @@ export const PARTS: PartDef[] = [
   { id: "neon:pink", category: "neon", name: "Neon Rosa", tag: "VISUAL", desc: "Underglow magenta.", price: 700, visual: { color: "#f472b6" } },
   { id: "neon:green", category: "neon", name: "Neon Verde Tóxico", tag: "VISUAL", desc: "Underglow verde-limão.", price: 700, visual: { color: "#84ff3a" } },
   { id: "neon:purple", category: "neon", name: "Neon Roxo", tag: "VISUAL", desc: "Underglow violeta.", price: 700, visual: { color: "#a855f7" } },
+  { id: "neon:red", category: "neon", name: "Neon Vermelho", tag: "VISUAL", desc: "Brilho vermelho de pista.", price: 700, visual: { color: "#ff3038" } },
+  { id: "neon:blue", category: "neon", name: "Neon Azul Elétrico", tag: "VISUAL", desc: "Azul intenso para a noite.", price: 700, visual: { color: "#2875ff" } },
+  { id: "neon:orange", category: "neon", name: "Neon Laranja", tag: "VISUAL", desc: "Laranja quente combinando com DRIFT KING.", price: 700, visual: { color: "#ff7a18" } },
+  { id: "neon:yellow", category: "neon", name: "Neon Amarelo", tag: "VISUAL", desc: "Amarelo vibrante sob o chassi.", price: 700, visual: { color: "#ffe53b" } },
+  { id: "neon:white", category: "neon", name: "Neon Branco", tag: "VISUAL", desc: "Luz branca limpa e moderna.", price: 700, visual: { color: "#f4f7ff" } },
 ];
 
 export const PAINTS: Array<{ name: string; value: string }> = [
@@ -292,6 +311,7 @@ export const DEFAULT_BUILD: CarBuild = {
   tires: "tires:stock",
   suspension: "suspension:stock",
   spoiler: "spoiler:none",
+  hood: "hood:stock",
   bodykit: "bodykit:stock",
   rims: "rims:stock",
   neon: "neon:none",
@@ -311,7 +331,7 @@ export function getPart(id: string): PartDef {
 const STOCK_ID: Record<PartCategory, string> = {
   engine: "engine:stock", gearbox: "gearbox:stock", diff: "diff:open", weight: "weight:stock",
   tires: "tires:stock", suspension: "suspension:stock", angle: "angle:stock", brakes: "brakes:stock",
-  exhaust: "exhaust:stock", spoiler: "spoiler:none", bodykit: "bodykit:stock", rims: "rims:stock", neon: "neon:none",
+  exhaust: "exhaust:stock", spoiler: "spoiler:none", hood: "hood:stock", bodykit: "bodykit:stock", rims: "rims:stock", neon: "neon:none",
 };
 
 export function partsFor(build: CarBuild): PartDef[] {

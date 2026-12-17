@@ -248,7 +248,7 @@ export function HUD({ hud, muted, isTouch, minimapRef, onPause, onToggleMute, on
       {/* Toast messages */}
       {hud.toast && (
         <div key={hud.toast.id} className="toast-anim absolute left-1/2 top-[34%] -translate-x-1/2 whitespace-nowrap">
-          <div className="font-display text-3xl font-black italic md:text-5xl" style={{ color: hud.toast.color, WebkitTextStroke: "2px rgba(5,10,24,0.85)", textShadow: `0 0 28px ${hud.toast.color}` }}>
+          <div className="font-display text-xl font-black italic sm:text-2xl md:text-3xl" style={{ color: hud.toast.color, WebkitTextStroke: "2px rgba(5,10,24,0.85)", textShadow: `0 0 28px ${hud.toast.color}` }}>
             {hud.toast.text}
           </div>
         </div>
