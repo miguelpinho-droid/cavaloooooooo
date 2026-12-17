@@ -311,26 +311,26 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
       body.add(part);
     }
   }
-  const bonnet = mesh(rbox(1.15, 0.035, 1.25, 0.11), hoodType === "carbon" ? carbonMat : paint, 1.45, 0.865, 0);
+  const bonnet = mesh(rbox(1.15, 0.018, 1.25, 0.08), hoodType === "carbon" ? carbonMat : paint, 1.45, 0.85, 0);
   bonnet.name = `Hood_${hoodType}_InstallPivot`;
   bonnet.userData.installPivot = [1.45, 0.86, 0];
   body.add(bonnet);
-  // Replace the broad side slab visually with separate door skins and trunk lid.
+  // Door skins follow the actual side-profile silhouette rather than floating boxes.
+  const doorOutline = clipStrip(prof, -0.84, 0.96);
   for (const side of [-1, 1]) {
-    const door = mesh(rbox(0.9, 0.39, 0.035, 0.035), paint, 0.02, 0.61, side * 0.826);
+    const door = mesh(panel(doorOutline, 0.028), paint, 0, 0, side * 0.802);
     door.name = `SideDoor_${side > 0 ? "Right" : "Left"}_HingePivot`;
-    door.userData.installPivot = [0.52, 0.62, side * 0.79];
+    door.userData.installPivot = [0.52, 0.64, side * 0.79];
     body.add(door);
   }
-  const trunkLid = mesh(rbox(0.53, 0.025, 1.16, 0.06), paint, -1.79, 0.84, 0);
+  const trunkLid = mesh(rbox(0.48, 0.018, 1.12, 0.045), paint, -1.78, 0.825, 0);
   trunkLid.name = "RearDeck_TrunkLid_HingePivot";
-  trunkLid.userData.installPivot = [-1.48, 0.85, 0];
+  trunkLid.userData.installPivot = [-1.48, 0.84, 0];
   body.add(trunkLid);
   for (const x of [-1.3, 1.3]) for (const side of [-1, 1]) {
-    const flare = new THREE.Mesh(new THREE.TorusGeometry(0.49, wide ? 0.055 : 0.026, 8, 24, Math.PI), paint);
+    const flare = new THREE.Mesh(new THREE.TorusGeometry(0.47, wide ? 0.038 : 0.014, 8, 24, Math.PI), paint);
     flare.name = `${x > 0 ? "Front" : "Rear"}FenderFlare_${side > 0 ? "Right" : "Left"}`;
-    flare.position.set(x, 0.34, side * (wide ? 0.87 : 0.82));
-    flare.rotation.y = Math.PI / 2;
+    flare.position.set(x, 0.34, side * (wide ? 0.84 : 0.814));
     flare.castShadow = true;
     body.add(flare);
   }
@@ -347,28 +347,26 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   // Hood seams + door seams/handles.
   for (const z of [0.62, -0.62]) body.add(mesh(box(0.95, 0.008, 0.012), trim, 1.47, 0.86, z, false));
   for (const side of [1, -1]) {
-    body.add(mesh(rbox(0.16, 0.035, 0.03, 0.012), chrome, 0.15, 0.76, side * 0.835, false));
-    body.add(mesh(box(1.8, 0.03, 0.02), chrome, 0.05, 0.86, side * 0.78, false));
-    body.add(mesh(box(4.0, 0.09, 0.05), plastic, 0, 0.33, side * 0.82, false));
+    body.add(mesh(rbox(0.13, 0.025, 0.018, 0.009), chrome, 0.15, 0.76, side * 0.816, false));
   }
 
   /* GT-R R35 cues: raised power-hood with selectable vents, carbon or graphics. */
   if (hoodType === "carbon") {
-    body.add(mesh(rbox(1.04, 0.014, 0.98, 0.07), carbonMat, 1.34, 0.885, 0, false));
+    body.add(mesh(rbox(1.04, 0.01, 0.98, 0.05), carbonMat, 1.34, 0.858, 0, false));
   }
   if (hoodType === "bulge") {
-    body.add(mesh(rbox(0.88, 0.085, 0.42, 0.11), paint, 1.34, 0.925, 0, false));
-    body.add(mesh(rbox(0.42, 0.025, 0.22, 0.04), trim, 1.72, 0.978, 0, false));
+    body.add(mesh(rbox(0.82, 0.055, 0.38, 0.09), paint, 1.34, 0.892, 0, false));
+    body.add(mesh(rbox(0.34, 0.018, 0.18, 0.035), trim, 1.7, 0.93, 0, false));
   }
   if (hoodType === "vented" || hoodType === "carbon") {
     for (const side of [1, -1]) {
-      body.add(mesh(rbox(0.46, 0.018, 0.16, 0.025), trim, 1.24, 0.9, side * 0.36, false));
-      for (let fin = 0; fin < 3; fin++) body.add(mesh(box(0.22, 0.012, 0.018), chrome, 1.24 - fin * 0.1, 0.914, side * 0.36, false));
+      body.add(mesh(rbox(0.4, 0.012, 0.14, 0.02), trim, 1.24, 0.866, side * 0.36, false));
+      for (let fin = 0; fin < 3; fin++) body.add(mesh(box(0.18, 0.008, 0.014), chrome, 1.24 - fin * 0.085, 0.875, side * 0.36, false));
     }
   }
   if (hoodType === "graphic") {
-    for (const side of [1, -1]) body.add(mesh(rbox(0.78, 0.012, 0.075, 0.025), trim, 1.36, 0.895, side * 0.28, false));
-    body.add(mesh(rbox(0.34, 0.013, 0.055, 0.02), new THREE.MeshStandardMaterial({ color: 0xff6a13, metalness: 0.2, roughness: 0.42 }), 1.32, 0.903, 0, false));
+    for (const side of [1, -1]) body.add(mesh(rbox(0.72, 0.009, 0.065, 0.02), trim, 1.36, 0.861, side * 0.28, false));
+    body.add(mesh(rbox(0.3, 0.009, 0.045, 0.015), new THREE.MeshStandardMaterial({ color: 0xff6a13, metalness: 0.2, roughness: 0.42 }), 1.32, 0.867, 0, false));
   }
   for (const side of [1, -1]) {
     for (let fin = 0; fin < 3; fin++) body.add(mesh(box(0.025, 0.12, 0.018), chrome, 0.46 - fin * 0.1, 0.59, side * 0.825, false));

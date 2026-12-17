@@ -13,12 +13,12 @@ export interface PartDef {
 }
 
 export const BASE_STATS: CarStats = {
-  power: 26000,
-  torque: 86,
-  drag: 1.5e-4,
+  power: 21000,
+  torque: 70,
+  drag: 1.9e-4,
   brake: 150,
-  gripF: 2.3,
-  gripR: 2.45,
+  gripF: 2.45,
+  gripR: 2.6,
   steerLock: 0.61,
   weight: 1,
   handbrake: 0.26,

@@ -127,7 +127,8 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   fMaxR *= 1 - c.hb * handbrakeRelease;
   // Progressive rear-grip fade under lateral load lets throttle sustain a slide
   // instead of the rear tires snapping back into a rigid grip state.
-  fMaxR *= 1 - 0.16 * sliding;
+  // Keep steady-state rear grip; loose traction should come from actual wheelspin,
+  // handbrake or throttle demand, not from simply having any slip angle.
 
   /* ---------------------------- longitudinal -------------------------- */
   const arQ = u > 30 ? Math.atan2(v - REAR * c.yaw, u) : 0;
@@ -143,7 +144,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   const tc = surf.tractionControl ?? "off";
   // Power oversteer: high throttle relative to rear grip progressively loosens the rear axle.
   const torqueLoad = drive / Math.max(1, fMaxR);
-  const powerSlide = c.throttle * clamp((torqueLoad - 0.10) * 0.9, 0, 0.78) * (tc === "off" ? 1 : 0.72);
+  const powerSlide = c.throttle * clamp((torqueLoad - 0.78) * 0.45, 0, 0.26) * (tc === "off" ? 1 : 0.7);
   fMaxR *= 1 - powerSlide;
   const wheelspinDemand = drive > fMaxR * 1.02;
   if (tc !== "off" && c.hb < 0.45 && drive > fMaxR) {
