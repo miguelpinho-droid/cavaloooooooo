@@ -163,6 +163,7 @@ function buildWheel(radius: number, width: number, rimColor: string, style: stri
   const tireGeo = new THREE.LatheGeometry(prof, 28);
   tireGeo.rotateX(Math.PI / 2);
   const tire = new THREE.Mesh(tireGeo, tireMat);
+  tire.name = `GT-R_R35_Tire_${side > 0 ? "Right" : "Left"}`;
   tire.castShadow = true;
   spin.add(tire);
   if (knobby) {
@@ -238,7 +239,10 @@ function buildWheel(radius: number, width: number, rimColor: string, style: stri
 
 export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): CarModel {
   const root = new THREE.Group();
+  root.name = "Nissan_GT-R_R35_DRIFT_KING_Assembly";
+  root.userData.assetScale = "1 unit = 1 meter";
   const body = new THREE.Group();
+  body.name = "BodyShell_MainStructure";
   root.add(body);
 
   const tires = visualOf(build.tires);
@@ -273,6 +277,7 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
             : { color: build.color, metalness: 0.5, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.06 },
   );
   const trim = new THREE.MeshStandardMaterial({ color: 0x121317, roughness: 0.6, metalness: 0.2 });
+  const carbonMat = new THREE.MeshStandardMaterial({ color: 0x24272d, metalness: 0.58, roughness: 0.34 });
   const plastic = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.75 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe4ec, metalness: 1, roughness: 0.12 });
   const glass = new THREE.MeshPhysicalMaterial({
@@ -290,16 +295,44 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   /* body panels (separate pieces with real gaps) */
   const prof = sideProfile();
   const depth = 1.62;
-  const pieces: Array<[number, number, THREE.Material]> = [
-    [1.985, 2.5, paint], // front bumper
-    [0.985, 1.97, paint], // front fender + hood
-    [-0.86, 0.97, paint], // door
-    [-1.985, -0.875, paint], // rear quarter
-    [-2.5, -2.0, paint], // rear bumper
+  const pieces: Array<[number, number, THREE.Material, string]> = [
+    [1.985, 2.5, paint, "FrontBumper_InstallPivot"],
+    [0.985, 1.97, paint, "FrontFenderRight_InstallPivot"],
+    [-0.86, 0.97, paint, "DoorAndCenterBodyPanel_InstallPivot"],
+    [-1.985, -0.875, paint, "RearQuarterPanel_InstallPivot"],
+    [-2.5, -2.0, paint, "RearBumper_InstallPivot"],
   ];
-  for (const [x0, x1, mat] of pieces) {
+  for (const [x0, x1, mat, name] of pieces) {
     const poly = clipStrip(prof, x0, x1);
-    if (poly.length >= 3) body.add(mesh(panel(poly, depth), mat));
+    if (poly.length >= 3) {
+      const part = mesh(panel(poly, depth), mat);
+      part.name = name;
+      part.userData.installPivot = [0, 0, 0];
+      body.add(part);
+    }
+  }
+  const bonnet = mesh(rbox(1.15, 0.035, 1.25, 0.11), hoodType === "carbon" ? carbonMat : paint, 1.45, 0.865, 0);
+  bonnet.name = `Hood_${hoodType}_InstallPivot`;
+  bonnet.userData.installPivot = [1.45, 0.86, 0];
+  body.add(bonnet);
+  // Replace the broad side slab visually with separate door skins and trunk lid.
+  for (const side of [-1, 1]) {
+    const door = mesh(rbox(0.9, 0.39, 0.035, 0.035), paint, 0.02, 0.61, side * 0.826);
+    door.name = `SideDoor_${side > 0 ? "Right" : "Left"}_HingePivot`;
+    door.userData.installPivot = [0.52, 0.62, side * 0.79];
+    body.add(door);
+  }
+  const trunkLid = mesh(rbox(0.53, 0.025, 1.16, 0.06), paint, -1.79, 0.84, 0);
+  trunkLid.name = "RearDeck_TrunkLid_HingePivot";
+  trunkLid.userData.installPivot = [-1.48, 0.85, 0];
+  body.add(trunkLid);
+  for (const x of [-1.3, 1.3]) for (const side of [-1, 1]) {
+    const flare = new THREE.Mesh(new THREE.TorusGeometry(0.49, wide ? 0.055 : 0.026, 8, 24, Math.PI), paint);
+    flare.name = `${x > 0 ? "Front" : "Rear"}FenderFlare_${side > 0 ? "Right" : "Left"}`;
+    flare.position.set(x, 0.34, side * (wide ? 0.87 : 0.82));
+    flare.rotation.y = Math.PI / 2;
+    flare.castShadow = true;
+    body.add(flare);
   }
   // Dark interior floor & bulkhead behind the glass.
   body.add(mesh(box(2.35, 0.03, 1.38), interior, -0.25, 0.9, 0, false));
@@ -320,7 +353,6 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   }
 
   /* GT-R R35 cues: raised power-hood with selectable vents, carbon or graphics. */
-  const carbonMat = new THREE.MeshStandardMaterial({ color: 0x24272d, metalness: 0.58, roughness: 0.34 });
   if (hoodType === "carbon") {
     body.add(mesh(rbox(1.04, 0.014, 0.98, 0.07), carbonMat, 1.34, 0.885, 0, false));
   }
@@ -766,15 +798,61 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     }
   }
 
+  /* Individually named, game-scale engine bay and cooling hardware. */
+  const engineBlock = new THREE.Group();
+  engineBlock.name = "VR38DETT_V6_3_8L_TwinTurbo_EngineAssembly";
+  engineBlock.position.set(1.28, 0.62, 0);
+  body.add(engineBlock);
+  const engineMetal = new THREE.MeshStandardMaterial({ color: 0x686d75, metalness: 0.78, roughness: 0.32 });
+  const engineDark = new THREE.MeshStandardMaterial({ color: 0x171a20, metalness: 0.38, roughness: 0.48 });
+  const engineRed = new THREE.MeshStandardMaterial({ color: 0x9d141e, metalness: 0.35, roughness: 0.4 });
+  const block = mesh(rbox(0.74, 0.34, 0.56, 0.08), engineMetal, 0, 0, 0, false);
+  block.name = "VR38_V6_EngineBlock";
+  engineBlock.add(block);
+  const intake = mesh(rbox(0.38, 0.1, 0.48, 0.04), engineDark, 0.015, 0.21, 0, false);
+  intake.name = "TwinTurbo_IntakePlenum";
+  engineBlock.add(intake);
+  for (const side of [-1, 1]) {
+    const bank = mesh(rbox(0.45, 0.09, 0.18, 0.035), engineRed, -0.02, 0.08, side * 0.23, false);
+    bank.name = `V6_CylinderHead_${side > 0 ? "Right" : "Left"}`;
+    bank.rotation.x = side * -0.2;
+    engineBlock.add(bank);
+    for (let cyl = 0; cyl < 3; cyl++) {
+      const coil = mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.14, 10), engineDark, -0.22 + cyl * 0.2, 0.18, side * 0.25, false);
+      coil.name = `IgnitionCoil_${side}_${cyl + 1}`;
+      engineBlock.add(coil);
+    }
+    const turbo = mesh(new THREE.TorusGeometry(0.095, 0.035, 8, 18), engineMetal, -0.14, -0.08, side * 0.37, false);
+    turbo.name = `TwinTurbocharger_${side > 0 ? "Right" : "Left"}`;
+    engineBlock.add(turbo);
+  }
+  const gearbox = mesh(rbox(0.4, 0.24, 0.3, 0.055), engineMetal, -0.53, -0.02, 0, false);
+  gearbox.name = "GR6_DualClutch_Transmission";
+  engineBlock.add(gearbox);
+  const radiator = mesh(rbox(0.09, 0.42, 1.02, 0.025), engineDark, 0.94, -0.04, 0, false);
+  radiator.name = "FrontCooling_Radiator";
+  body.add(radiator);
+  for (const side of [-1, 1]) {
+    const pipe = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.55, 8), engineMetal, 0.52, 0.02, side * 0.3, false);
+    pipe.name = `ExhaustDownpipe_${side > 0 ? "Right" : "Left"}`;
+    pipe.rotation.z = Math.PI / 2;
+    engineBlock.add(pipe);
+  }
+
   /* wheels */
   const wheels: WheelRig[] = [];
   for (const [x, front] of [[1.3, true], [-1.3, false]] as Array<[number, boolean]>) {
     for (const side of [1, -1] as Array<1 | -1>) {
       const pivot = new THREE.Group();
+      pivot.name = `${front ? "Front" : "Rear"}Wheel_${side > 0 ? "Right" : "Left"}_SteeringPivot`;
+      pivot.userData.installPivot = [x, radius, side * trackHalf];
       pivot.position.set(x, radius, side * trackHalf);
       const tilt = new THREE.Group();
       tilt.rotation.x = -side * camber;
       const { spin, brake } = buildWheel(radius, tireW, String(rims.color ?? "#b8bec8"), String(rims.style ?? "disc"), Boolean(tires.knobby), side);
+      spin.name = `${front ? "Front" : "Rear"}Wheel_${side > 0 ? "Right" : "Left"}_RimAndTire`;
+      brake.name = `${front ? "Front" : "Rear"}Brake_${side > 0 ? "Right" : "Left"}_RotorAndCaliper`;
+      tilt.name = `${front ? "Front" : "Rear"}Suspension_${side > 0 ? "Right" : "Left"}`;
       tilt.add(brake);
       tilt.add(spin);
       pivot.add(tilt);
@@ -802,6 +880,26 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     root.add(neon);
     body.add(mesh(box(3.6, 0.03, 1.3), new THREE.MeshBasicMaterial({ color: neonColor }), 0, 0.26, 0, false));
   }
+
+  // Give every exported mesh a stable unique node name and install-pivot metadata;
+  // every Mesh retains its own geometry/material rather than being merged.
+  let meshIndex = 0;
+  const usedNames = new Set<string>();
+  root.traverse((node) => {
+    if ((node as THREE.Mesh).isMesh) {
+      const part = node as THREE.Mesh;
+      if (!part.name || part.name === "Mesh") part.name = `R35_Individual_Component_${String(++meshIndex).padStart(3, "0")}`;
+      const baseName = part.name;
+      let duplicate = 2;
+      while (usedNames.has(part.name)) part.name = `${baseName}_${duplicate++}`;
+      usedNames.add(part.name);
+      if (!part.userData.installPivot) part.userData.installPivot = [part.position.x, part.position.y, part.position.z];
+      part.userData.independentGeometry = true;
+      part.userData.pbr = true;
+      const mats = Array.isArray(part.material) ? part.material : [part.material];
+      for (const material of mats) if (!material.name) material.name = `${part.name}_PBR_Material`;
+    }
+  });
 
   let braking = false;
   let lightsOn = true;

@@ -6,6 +6,7 @@ import {
   CircleDot,
   Cog,
   Disc3,
+  Download,
   Feather,
   Flame,
   GitMerge,
@@ -25,8 +26,10 @@ import { CATEGORIES, PAINTS, PARTS, getPart, withPart, type PartDef } from "../g
 import type { CarBuild, PaintFinish, PartCategory, SaveData } from "../game/types";
 import { cn } from "../utils/cn";
 import { CarPreview } from "./CarPreview";
+import { exportCarGlb } from "../game/exportCar";
 
 type Tab = PartCategory | "paint" | "cars";
+type GarageGroup = "presets" | "performance" | "aero" | "style";
 
 /** Builds prontos de um clique — equipa o que já é seu e lista o que falta. */
 const PRESETS: Array<{ id: string; name: string; desc: string; color: string; parts: Partial<CarBuild> }> = [
@@ -97,13 +100,28 @@ const money = (n: number) => `$ ${n.toLocaleString("pt-BR")}`;
 
 export function Garage({ save, onSave, onBack, onRace, onClick, onBuy }: GarageProps) {
   const [tab, setTab] = useState<Tab>("cars");
+  const [garageGroup, setGarageGroup] = useState<GarageGroup>("presets");
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const previewPart = previewId ? PARTS.find((p) => p.id === previewId) ?? null : null;
   const shownBuild: CarBuild = previewPart ? withPart(save.build, previewPart) : save.build;
 
 
   const list = tab === "paint" ? [] : PARTS.filter((p) => p.category === tab);
+  const groupTabs: Array<{ id: GarageGroup; label: string }> = [
+    { id: "presets", label: "ACERTOS PRONTOS" },
+    { id: "performance", label: "MOTOR E CONTROLE" },
+    { id: "aero", label: "CARROCERIA E AERO" },
+    { id: "style", label: "VISUAL E LUZES" },
+  ];
+  const groupItems: Array<{ id: Tab; label: string }> = garageGroup === "presets"
+    ? [{ id: "cars", label: "Presets" }]
+    : garageGroup === "performance"
+      ? CATEGORIES.filter((c) => c.group === "perf").map((c) => ({ id: c.id, label: c.label }))
+      : garageGroup === "aero"
+        ? CATEGORIES.filter((c) => ["spoiler", "hood", "bodykit"].includes(c.id)).map((c) => ({ id: c.id, label: c.label }))
+        : [...CATEGORIES.filter((c) => ["rims", "neon"].includes(c.id)).map((c) => ({ id: c.id, label: c.label })), { id: "paint", label: "Pintura" }];
 
   const equip = (p: PartDef) => {
     onClick();
@@ -164,9 +182,12 @@ export function Garage({ save, onSave, onBack, onRace, onClick, onBuy }: GarageP
             <Coins className="h-4 w-4" />
             {money(save.credits)}
           </div>
+          <button type="button" disabled={exporting} onClick={async () => { setExporting(true); try { await exportCarGlb(save.build); } catch (error) { console.error("Falha ao exportar GLB", error); } finally { setExporting(false); } }} className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[10px] font-black tracking-wider text-white/80 transition hover:border-orange-400/60 hover:text-orange-200 disabled:opacity-50" title="Baixar carro montado em GLB com peças separadas">
+            <Download className="h-4 w-4" /> <span className="hidden sm:inline">{exporting ? "EXPORTANDO" : "EXPORTAR GLB"}</span>
+          </button>
           <button type="button" onClick={onRace} className="btn-start btn-shine !w-auto !px-4 !py-2 !text-sm">
             <Flag className="relative h-4 w-4" />
-            <span className="relative hidden sm:inline">CORRER</span>
+            <span className="relative hidden sm:inline">DIRIGIR</span>
           </button>
         </div>
       </header>
@@ -189,46 +210,33 @@ export function Garage({ save, onSave, onBack, onRace, onClick, onBuy }: GarageP
         </section>
 
         {/* Parts panel */}
-        <section className="flex min-h-0 flex-1 flex-col border-t border-white/10 bg-[#11100f]/95 md:w-[470px] md:flex-none md:flex-row md:border-l md:border-t-0 lg:w-[560px]">
-          <nav className="nice-scroll flex flex-wrap justify-center gap-1 border-b border-white/10 p-2 md:w-[132px] md:shrink-0 md:flex-col md:flex-nowrap md:justify-start md:overflow-y-auto md:border-b-0 md:border-r md:bg-black/20 md:py-3">
-            {[{ id: "cars" as Tab, label: "Carros", group: "cars" as const }, ...CATEGORIES.map((c) => ({ id: c.id as Tab, label: c.short, group: c.group as "perf" | "visual" | "cars" })), { id: "paint" as Tab, label: "Pintura", group: "visual" as const }].map((t) => {
-              const Icon = TAB_ICONS[t.id];
-              const active = tab === t.id;
-                            return (
-                <div key={t.id} className="flex shrink-0 flex-col md:w-full">
-                  {(t.id === "cars" || t.id === "engine" || t.id === "spoiler") && (
-                    <span className="hidden px-2 pb-1 pt-2 text-[9px] font-black tracking-[0.25em] text-white/35 md:block">
-                      {t.id === "cars" ? "CARRO" : t.id === "engine" ? "DESEMPENHO" : "VISUAL"}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClick();
-                      setTab(t.id);
-                      setPreviewId(null);
-                    }}
-                    className={cn(
-                      cn("flex w-[50px] flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 text-[10px] font-bold tracking-wide transition md:w-full md:flex-row md:gap-2.5 md:border-b-0 md:px-3 md:py-2 md:text-[12.5px]", t.group === "perf" ? "border-b-2 border-red-400/40" : t.group === "cars" ? "border-b-2 border-orange-400/50" : "border-b-2 border-emerald-400/30"),
-                      active ? "bg-orange-500/20 text-orange-200 shadow-[inset_0_0_0_1px_rgba(249,115,22,0.5)]" : "text-white/55 hover:bg-white/5 hover:text-white/85",
-                    )}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span className="truncate">{t.label}</span>
-                  </button>
-                </div>
-              );
-            })}
+        <section className="flex min-h-0 flex-1 flex-col border-t border-white/10 bg-[#11100f]/95 md:w-[500px] md:flex-none md:border-l md:border-t-0 lg:w-[590px]">
+          <nav className="shrink-0 border-b border-white/10 bg-[#0e0d0b]/95 p-3 md:p-4">
+            <div className="mb-2 grid grid-cols-2 gap-1.5 lg:grid-cols-4">
+              {groupTabs.map((group) => (
+                <button key={group.id} type="button" onClick={() => { setGarageGroup(group.id); setPreviewId(null); setTab(group.id === "presets" ? "cars" : group.id === "performance" ? "engine" : group.id === "aero" ? "spoiler" : "rims"); }}
+                  className={cn("rounded-lg border px-2 py-2 text-[9px] font-black tracking-[0.12em] transition sm:text-[10px]", garageGroup === group.id ? "border-orange-400/60 bg-orange-500/15 text-orange-200" : "border-white/10 bg-white/[0.025] text-white/50 hover:border-white/25 hover:text-white/80")}>{group.label}</button>
+              ))}
+            </div>
+            {garageGroup !== "presets" && <div className="nice-scroll flex gap-1.5 overflow-x-auto pb-1">
+              {groupItems.map((item) => {
+                const Icon = TAB_ICONS[item.id];
+                return <button key={item.id} type="button" onClick={() => { onClick(); setTab(item.id); setPreviewId(null); }}
+                  className={cn("flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[10px] font-bold transition", tab === item.id ? "border-orange-400/50 bg-orange-500/15 text-orange-100" : "border-white/8 bg-black/20 text-white/55 hover:text-white/85")}>
+                  <Icon className="h-3.5 w-3.5" />{item.label}
+                </button>;
+              })}
+            </div>}
           </nav>
 
-          <div key={tab} className="nice-scroll anim-fade-up min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
+          <div key={tab} className="nice-scroll anim-fade-up min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 md:p-4">
             <div className="px-1 font-display text-xs font-black tracking-[0.3em] text-white/60">
-              {tab === "paint" ? "PINTURA" : tab === "cars" ? "CARROS" : CATEGORIES.find((c) => c.id === tab)?.label.toUpperCase()}
+              {tab === "paint" ? "ESCOLHA A COR" : tab === "cars" ? "ESCOLHA UM ACERTO" : CATEGORIES.find((c) => c.id === tab)?.label.toUpperCase()}
             </div>
 
             {tab === "cars" ? (
               <div className="space-y-3">
-                <div className="px-1 font-display text-xs font-black tracking-[0.3em] text-white/60">PRESETS RÁPIDOS</div>
+                <div className="px-1 text-[11px] font-semibold text-white/45">Aplique um pacote completo. Você pode trocar qualquer peça depois.</div>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {PRESETS.map((pr, i) => {
                     const missing = presetMissing(pr);
@@ -267,12 +275,7 @@ export function Garage({ save, onSave, onBack, onRace, onClick, onBuy }: GarageP
                     );
                   })}
                 </div>
-                <div className="rounded-2xl border border-amber-300/20 bg-gradient-to-r from-amber-400/10 to-transparent px-4 py-3">
-                  <div className="flex items-center gap-2 font-display text-[11px] font-black tracking-[0.2em] text-amber-200">
-                    <CarIcon className="h-4 w-4" /> ACERTO DO CARRO ATUAL
-                  </div>
-                  <p className="mt-1 text-[11px] font-medium leading-relaxed text-white/55">Use os presets para aplicar configurações completas ou personalize cada peça nas categorias da oficina.</p>
-                </div>
+
               </div>
             ) : tab === "paint" ? (
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
@@ -378,7 +381,7 @@ export function Garage({ save, onSave, onBack, onRace, onClick, onBuy }: GarageP
                           <span className="font-display text-sm font-black text-white">{p.name}</span>
                           {p.tag && <span className={cn("rounded border px-1.5 py-px text-[9px] font-black tracking-wider", TAG_STYLE[p.tag])}>{p.tag}</span>}
                         </div>
-                        <p className="mt-0.5 text-[12.5px] font-semibold leading-snug text-white/55">{p.desc}</p>
+                        <span className="mt-1 block text-[10px] font-semibold leading-snug text-white/45">{p.desc.split(/[.!?]/)[0]}.</span>
                       </div>
                       {p.price > 0 && !owned && <span className="shrink-0 font-num font-display text-sm font-black text-amber-300">{money(p.price)}</span>}
                     </div>
