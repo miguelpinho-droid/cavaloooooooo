@@ -19,7 +19,7 @@ export const G = 98;
 const FRONT = 13;
 const REAR = 13;
 const WHEELBASE = FRONT + REAR;
-const TIRE_K = 3.8;
+const TIRE_K = 3.45;
 
 export interface CarPhys {
   x: number;
@@ -110,7 +110,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   const countersteerGain = surf.countersteer === false ? 0 : 0.78;
   let target = c.steerIn * inputMax + (u > 30 ? beta * countersteerGain : 0);
   target = clamp(target, -st.steerLock, st.steerLock);
-  const rate = 14 + sliding * 9;
+  const rate = 12 + sliding * 5;
   c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
 
   /* ------------------------- loads & grip limits ---------------------- */
@@ -122,6 +122,9 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   const fMaxF = st.gripF * surf.grip * nF * (1 - lateralLoad * 0.28);
   let fMaxR = st.gripR * surf.grip * nR * (1 + df) * (1 - lateralLoad * 0.18);
   fMaxR *= 1 - c.hb * (1 - st.handbrake);
+  // Progressive rear-grip fade under lateral load lets throttle sustain a slide
+  // instead of the rear tires snapping back into a rigid grip state.
+  fMaxR *= 1 - 0.16 * sliding;
 
   /* ---------------------------- longitudinal -------------------------- */
   const arQ = u > 30 ? Math.atan2(v - REAR * c.yaw, u) : 0;
@@ -135,7 +138,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   const tc = surf.tractionControl ?? "off";
   // Power oversteer: high throttle relative to rear grip progressively loosens the rear axle.
   const torqueLoad = drive / Math.max(1, fMaxR);
-  const powerSlide = c.throttle * clamp((torqueLoad - 0.12) * 0.72, 0, 0.68) * (tc === "off" ? 1 : 0.72);
+  const powerSlide = c.throttle * clamp((torqueLoad - 0.10) * 0.9, 0, 0.78) * (tc === "off" ? 1 : 0.72);
   fMaxR *= 1 - powerSlide;
   const wheelspinDemand = drive > fMaxR * 1.02;
   if (tc !== "off" && c.hb < 0.45 && drive > fMaxR) {
@@ -181,18 +184,18 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
 
   let axL = fxRear + reverse + momentum - scrub + slopeA - fyF * sinS - brake * brakeDir - resist + v * c.yaw;
   let ayL = fyF * cosS + fyR - u * c.yaw;
-  let yawAcc = (FRONT * fyF * cosS - REAR * fyR) / inertia - (0.45 + 0.6 * sliding) * c.yaw;
+  let yawAcc = (FRONT * fyF * cosS - REAR * fyR) / inertia - (0.48 + 0.48 * sliding) * c.yaw;
 
   // Slip-rate damping: resist the slide angle growing/collapsing too fast.
   const dBeta = (beta - c.prevBeta) / Math.max(dt, 1e-4);
   c.prevBeta = beta;
-  if (absBeta > 0.15 && speed > 60) yawAcc += 3.2 * clamp(dBeta, -6, 6);
+  if (absBeta > 0.15 && speed > 60) yawAcc += 2.2 * clamp(dBeta, -4.5, 4.5);
 
   // Progressive angle limiter.
   const lim = angleLimit(st);
   if (absBeta > lim - 0.25) {
     const over = absBeta - (lim - 0.25);
-    yawAcc += (14 * over + (absBeta > lim ? 70 * (absBeta - lim) : 0)) * Math.sign(beta);
+    yawAcc += (9 * over + (absBeta > lim ? 48 * (absBeta - lim) : 0)) * Math.sign(beta);
     if (absBeta > lim && c.yaw * -Math.sign(beta) > 0) c.yaw *= Math.exp(-7 * dt);
   }
 

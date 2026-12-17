@@ -59,9 +59,9 @@ function sideProfile(): Array<[number, number]> {
   const s = new THREE.Shape();
   s.moveTo(2.2, 0.3);
   s.lineTo(2.34, 0.4);
-  s.quadraticCurveTo(2.35, 0.58, 2.18, 0.64);
-  s.lineTo(1.0, 0.76);
-  s.quadraticCurveTo(0.55, 0.82, 0.12, 0.86);
+  s.quadraticCurveTo(2.35, 0.72, 2.18, 0.78);
+  s.lineTo(1.0, 0.84);
+  s.quadraticCurveTo(0.55, 0.91, 0.12, 0.88);
   s.lineTo(-1.45, 0.82);
   s.quadraticCurveTo(-2.12, 0.78, -2.25, 0.65);
   s.lineTo(-2.28, 0.4);
@@ -247,6 +247,7 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   const kit = String(visualOf(build.bodykit).type ?? "stock");
   const rims = visualOf(build.rims);
   const neonColor = String(visualOf(build.neon).color ?? "");
+  const hoodType = String(visualOf(build.hood ?? "hood:stock").type ?? "stock");
   const exhaust = String(visualOf(build.exhaust ?? "exhaust:stock").type ?? "stock");
 
   const radius = Number(tires.radius ?? 0.33);
@@ -318,13 +319,29 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     body.add(mesh(box(4.0, 0.09, 0.05), plastic, 0, 0.33, side * 0.82, false));
   }
 
-  /* GT-R R35 body cues: sculpted hood vents, wide side gills and low aero skirts. */
+  /* GT-R R35 cues: raised power-hood with selectable vents, carbon or graphics. */
+  const carbonMat = new THREE.MeshStandardMaterial({ color: 0x24272d, metalness: 0.58, roughness: 0.34 });
+  if (hoodType === "carbon") {
+    body.add(mesh(rbox(1.04, 0.014, 0.98, 0.07), carbonMat, 1.34, 0.885, 0, false));
+  }
+  if (hoodType === "bulge") {
+    body.add(mesh(rbox(0.88, 0.085, 0.42, 0.11), paint, 1.34, 0.925, 0, false));
+    body.add(mesh(rbox(0.42, 0.025, 0.22, 0.04), trim, 1.72, 0.978, 0, false));
+  }
+  if (hoodType === "vented" || hoodType === "carbon") {
+    for (const side of [1, -1]) {
+      body.add(mesh(rbox(0.46, 0.018, 0.16, 0.025), trim, 1.24, 0.9, side * 0.36, false));
+      for (let fin = 0; fin < 3; fin++) body.add(mesh(box(0.22, 0.012, 0.018), chrome, 1.24 - fin * 0.1, 0.914, side * 0.36, false));
+    }
+  }
+  if (hoodType === "graphic") {
+    for (const side of [1, -1]) body.add(mesh(rbox(0.78, 0.012, 0.075, 0.025), trim, 1.36, 0.895, side * 0.28, false));
+    body.add(mesh(rbox(0.34, 0.013, 0.055, 0.02), new THREE.MeshStandardMaterial({ color: 0xff6a13, metalness: 0.2, roughness: 0.42 }), 1.32, 0.903, 0, false));
+  }
   for (const side of [1, -1]) {
-    body.add(mesh(rbox(0.25, 0.018, 0.14, 0.025), trim, 1.08, 0.79, side * 0.39, false));
     for (let fin = 0; fin < 3; fin++) body.add(mesh(box(0.025, 0.12, 0.018), chrome, 0.46 - fin * 0.1, 0.59, side * 0.825, false));
     body.add(mesh(rbox(1.65, 0.07, 0.08, 0.025), plastic, -0.12, 0.31, side * 0.82, false));
   }
-  body.add(mesh(rbox(0.22, 0.025, 0.32, 0.02), trim, 1.35, 0.81, 0, false));
 
   /* greenhouse */
   const P0 = new THREE.Vector2(0.95, 0.85);
@@ -419,9 +436,9 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
 
   /* R34-flavour trim: faixa vermelha no painel, MFD central, portas, retrovisor, pedais */
   {
-    const redTrim = new THREE.MeshStandardMaterial({ color: 0xd1343a, roughness: 0.45, metalness: 0.1 });
-    // Faixa de destaque atravessando o painel (frente ao motorista, na face da cabine).
-    body.add(mesh(rbox(0.03, 0.045, 1.3, 0.012), redTrim, 0.505, 1.05, 0, false));
+    const redTrim = new THREE.MeshStandardMaterial({ color: 0xb84632, roughness: 0.55, metalness: 0.08 });
+    // Small restrained accent on the passenger-side dash; no bright bar across the windshield view.
+    body.add(mesh(rbox(0.012, 0.022, 0.42, 0.008), redTrim, 0.505, 0.99, -0.38, false));
     // Linea do airbag do passageiro + porta-luvas.
     body.add(mesh(box(0.012, 0.1, 0.5), darkTrim, 0.503, 1.0, -0.36, false));
     // MFD central (o clássico multi-function display do R34) acima das saídas de ar.
@@ -460,36 +477,36 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   const gaugeMat = new THREE.MeshBasicMaterial({ map: gaugeTex, toneMapped: false });
   body.add(mesh(rbox(0.12, 0.03, 0.4, 0.015), interior, 0.52, 1.15, 0.34, false)); // low, compact instrument brow
   body.add(mesh(rbox(0.1, 0.075, 0.38, 0.02), darkTrim, 0.56, 1.07, 0.34, false));
-  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.14), gaugeMat);
-  gauge.position.set(0.475, 1.08, 0.34);
+  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.13), gaugeMat);
+  gauge.position.set(0.515, 1.075, 0.34);
   gauge.rotation.y = -Math.PI / 2;
   gauge.rotateX(-0.22);
   body.add(gauge);
   // Steering column + Nissan-style 4-spoke wheel.
   const wheelMount = new THREE.Group();
-  wheelMount.position.set(0.2, 0.99, 0.34);
+  wheelMount.position.set(0.42, 1.02, 0.34);
   wheelMount.rotation.z = 0.18;
   body.add(wheelMount);
-  body.add(bar(new THREE.Vector3(0.24, 1.0, 0.34), new THREE.Vector3(0.52, 1.04, 0.34), 0.045, 0.045, darkTrim));
+  body.add(bar(new THREE.Vector3(0.46, 1.03, 0.34), new THREE.Vector3(0.64, 1.055, 0.34), 0.035, 0.035, darkTrim));
   const wheelSpin = new THREE.Group();
   wheelMount.add(wheelSpin);
   const rimMat = new THREE.MeshStandardMaterial({ color: 0x232428, roughness: 0.6 });
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.018, 12, 32), rimMat);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.014, 12, 32), rimMat);
   rim.rotation.y = Math.PI / 2;
   wheelSpin.add(rim);
   const spokeMat = new THREE.MeshStandardMaterial({ color: 0x3a3c42, roughness: 0.55 });
   for (const a of [0, Math.PI, -Math.PI * 0.62, -Math.PI * 0.38]) {
-    const sp = new THREE.Mesh(rbox(0.02, 0.09, 0.04, 0.01), spokeMat);
-    sp.position.set(0, Math.sin(a) * 0.073, Math.cos(a) * 0.073);
+    const sp = new THREE.Mesh(rbox(0.018, 0.07, 0.032, 0.008), spokeMat);
+    sp.position.set(0, Math.sin(a) * 0.055, Math.cos(a) * 0.055);
     sp.rotation.x = -a + Math.PI / 2;
     wheelSpin.add(sp);
   }
-  wheelSpin.add(mesh(rbox(0.04, 0.08, 0.1, 0.03), spokeMat, -0.005, -0.01, 0, false)); // centre pad
+  wheelSpin.add(mesh(rbox(0.032, 0.06, 0.075, 0.025), spokeMat, -0.005, -0.01, 0, false)); // centre pad
   wheelSpin.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 14).rotateZ(Math.PI / 2), chrome, -0.034, 0, 0, false));
 
-  /* driver: helmet, black jacket, bare (light-skin) hands */
+  /* driver: race suit and fitted driving gloves */
   const suit = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.85 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xf1c7a5, roughness: 0.65 });
+  const gloveMat = new THREE.MeshStandardMaterial({ color: 0x272a30, roughness: 0.78 });
   const driver = new THREE.Group();
   body.add(driver);
   const torso = mesh(rbox(0.22, 0.34, 0.36, 0.08), suit, -0.42, 1.02, 0.34, false);
@@ -509,12 +526,12 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
   const hands: THREE.Object3D[] = [];
   for (const side of [-1, 1]) {
     const hand = new THREE.Group();
-    hand.position.set(-0.012, 0.045, side * 0.09);
-    hand.add(new THREE.Mesh(rbox(0.05, 0.065, 0.044, 0.018), skin)); // palm wraps the smaller rim
-    const fingers = new THREE.Mesh(rbox(0.026, 0.06, 0.04, 0.012), skin);
+    hand.position.set(-0.012, 0.034, side * 0.067);
+    hand.add(new THREE.Mesh(rbox(0.034, 0.045, 0.032, 0.012), gloveMat)); // compact palms wrap at 10 and 2
+    const fingers = new THREE.Mesh(rbox(0.02, 0.04, 0.03, 0.009), gloveMat);
     fingers.position.set(0.03, 0.0, side * -0.004);
     hand.add(fingers);
-    const thumb = new THREE.Mesh(rbox(0.022, 0.022, 0.05, 0.01), skin);
+    const thumb = new THREE.Mesh(rbox(0.018, 0.018, 0.035, 0.008), gloveMat);
     thumb.position.set(-0.01, 0.045, side * -0.02);
     hand.add(thumb);
     const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.03, 10).rotateZ(Math.PI / 2), suit);
@@ -547,19 +564,20 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
       const arm = arms[i];
       const hand = hands[i].localToWorld(new THREE.Vector3(-0.045, -0.01, 0));
       body.worldToLocal(hand);
-      const shoulder = cockpit ? arm.shoulder.clone().add(new THREE.Vector3(0.06, -0.14, arm.side * 0.04)) : arm.shoulder;
-      const elbow = shoulder.clone().lerp(hand, 0.5);
-      elbow.y -= cockpit ? 0.16 : 0.11;
-      elbow.z += arm.side * 0.07;
+      const shoulder = cockpit ? new THREE.Vector3(-0.12, 0.97, 0.34 + arm.side * 0.13) : arm.shoulder;
+      const elbow = shoulder.clone().lerp(hand, cockpit ? 0.7 : 0.5);
+      elbow.y -= cockpit ? 0.025 : 0.11;
+      elbow.z += arm.side * (cockpit ? 0.03 : 0.07);
       placeLimb(arm.upper, shoulder, elbow);
       placeLimb(arm.fore, elbow, hand);
+      arm.fore.scale.set(cockpit ? 0.42 : 1, arm.fore.scale.y, cockpit ? 0.42 : 1);
     }
   };
   const eye = new THREE.Object3D();
-  eye.position.set(-0.08, 1.15, 0.34);
+  eye.position.set(-0.08, 1.27, 0.34);
   body.add(eye);
   const eyeTarget = new THREE.Object3D();
-  eyeTarget.position.set(8, 1.02, 0.34);
+  eyeTarget.position.set(8, 1.14, 0.34);
   body.add(eyeTarget);
 
   if (kit === "wide" || kit === "offroad") {
@@ -592,14 +610,17 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     body.add(mesh(box(0.005, 0.07, 0.13), chrome, 0.655, 1.0, side * 0.92, false));
   }
   body.add(mesh(rbox(0.04, 0.2, 1.5, 0.02), plastic, -2.265, 0.73, 0, false)); // rear black garnish panel
-  body.add(mesh(rbox(0.075, 0.2, 1.12, 0.045), plastic, 2.2, 0.47, 0, false)); // wide GT-R signature front grille
-  body.add(mesh(rbox(0.035, 0.045, 0.16, 0.015), new THREE.MeshStandardMaterial({ color: 0xd71936, metalness: 0.3, roughness: 0.38, emissive: 0x4b0010 }), 2.245, 0.49, 0.02, false)); // small GT-R badge
+  body.add(mesh(rbox(0.085, 0.24, 1.12, 0.055), plastic, 2.2, 0.57, 0, false)); // upright, broad GT-R grille
+  body.add(mesh(rbox(0.035, 0.045, 0.16, 0.015), new THREE.MeshStandardMaterial({ color: 0xd71936, metalness: 0.3, roughness: 0.38, emissive: 0x4b0010 }), 2.245, 0.59, 0.02, false)); // small GT-R badge
   for (const z of [0.6, -0.6]) {
-    body.add(mesh(box(0.02, 0.018, 0.3), headMat, 2.215, 0.52, z, false)); // DRL strip
-    body.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12).rotateZ(Math.PI / 2), headMat, 2.24, 0.34, z * 1.08, false)); // fog light
+    body.add(mesh(rbox(0.045, 0.085, 0.42, 0.025), plastic, 2.2, 0.735, z, false)); // angular headlamp housing
+    body.add(mesh(box(0.02, 0.018, 0.3), headMat, 2.23, 0.74, z, false)); // DRL strip
+    body.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12).rotateZ(Math.PI / 2), headMat, 2.24, 0.43, z * 1.08, false)); // fog light
+    body.add(mesh(rbox(0.28, 0.025, 0.22, 0.01), trim, 2.03, 0.46, z * 1.2, false)); // front canard
   }
-  for (let i = 0; i < 3; i++) body.add(mesh(box(0.02, 0.012, 0.58), chrome, 2.235, 0.43 + i * 0.035, 0, false));
-  body.add(mesh(rbox(0.08, 0.08, 1.0, 0.03), plastic, 2.22, 0.34, 0, false)); // lower intake
+  for (let i = 0; i < 3; i++) body.add(mesh(box(0.02, 0.012, 0.58), chrome, 2.235, 0.48 + i * 0.035, 0, false));
+  body.add(mesh(rbox(0.08, 0.12, 1.0, 0.03), plastic, 2.22, 0.38, 0, false)); // deep lower intake
+  body.add(mesh(rbox(0.28, 0.045, 1.58, 0.018), trim, 2.2, 0.31, 0, false)); // front splitter
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.16), new THREE.MeshStandardMaterial({ map: plateTexture(opts.plate ?? "DRIFT"), roughness: 0.5 }));
   plate.position.set(-2.262, 0.5, 0);
   plate.rotation.y = -Math.PI / 2;
@@ -731,6 +752,20 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
     for (const z of [1, -1]) body.add(mesh(rbox(0.62, 0.3, 0.035, 0.012), trim, -1.98, 1.56, z * 0.9));
   }
 
+  if (spoiler === "aero") {
+    // Complete GT-R track aero: raised rear wing, front splitter and side dive planes.
+    for (const z of [0.52, -0.52]) body.add(mesh(rbox(0.07, 0.42, 0.055, 0.018), trim, -1.94, 1.12, z));
+    const aeroWing = mesh(rbox(0.46, 0.055, 1.82, 0.02), paint, -1.98, 1.36, 0);
+    aeroWing.rotation.z = 0.1;
+    body.add(aeroWing);
+    for (const z of [1, -1]) body.add(mesh(rbox(0.34, 0.24, 0.035, 0.012), trim, -1.98, 1.37, z * 0.91));
+    body.add(mesh(rbox(0.32, 0.045, 1.62, 0.018), trim, 2.18, 0.28, 0));
+    for (const z of [0.72, -0.72]) {
+      body.add(mesh(rbox(1.55, 0.055, 0.07, 0.018), trim, -0.08, 0.29, z));
+      body.add(mesh(rbox(0.3, 0.025, 0.24, 0.01), paint, 2.0, 0.48, z));
+    }
+  }
+
   /* wheels */
   const wheels: WheelRig[] = [];
   for (const [x, front] of [[1.3, true], [-1.3, false]] as Array<[number, boolean]>) {
@@ -806,7 +841,11 @@ export function createCarModel(build: CarBuild, opts: { plate?: string } = {}): 
       headliner.visible = !on;
       helmet.visible = !on;
       torso.visible = !on;
-      for (const a of arms) a.upper.visible = !on;
+      for (const a of arms) {
+        a.upper.visible = !on;
+        // Keep compact forearms attached to the gloved hands while hiding bulky upper sleeves.
+        a.fore.visible = true;
+      }
       updateArms();
       glass.opacity = on ? 0.14 : 0.58;
       beams.visible = !on && lightsOn;

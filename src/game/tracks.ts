@@ -44,7 +44,7 @@ export interface NearResult {
   sample: Sample;
 }
 
-export const TRACKS: TrackDef[] = [
+const ALL_TRACKS: TrackDef[] = [
   {
     id: "monte-akina",
     name: "Monte Kazé Touge",
@@ -221,6 +221,9 @@ export const TRACKS: TrackDef[] = [
     },
   },
 ];
+
+// Keep the active game selection focused on the two requested venues.
+export const TRACKS: TrackDef[] = ALL_TRACKS.filter((track) => track.id === "monte-akina" || track.id === "porto-noite");
 
 export function getTrack(id: string | null | undefined): TrackDef {
   return TRACKS.find((t) => t.id === id) ?? TRACKS[0];

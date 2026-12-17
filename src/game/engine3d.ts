@@ -1631,7 +1631,7 @@ export class DriftEngine3D {
       this.camera.position.set(eye.x + (Math.random() - 0.5) * sh, eye.y + (Math.random() - 0.5) * sh, eye.z);
       this.camera.lookAt(tgt);
       if (driftBlend > 0.05) this.camera.rotateZ(-Math.sign(c.beta) * driftBlend * 0.012);
-      const fov = 72 + clamp(c.speed / 650, 0, 1) * 6;
+      const fov = 65 + clamp(c.speed / 650, 0, 1) * 5;
       if (Math.abs(this.camera.fov - fov) > 0.05 || this.camera.near !== 0.05) {
         this.camera.fov = fov;
         this.camera.near = 0.05;

@@ -285,7 +285,7 @@ export function buildWorld(track: BuiltTrack, renderer: THREE.WebGLRenderer, the
   const beam = new THREE.Mesh(track3(new THREE.BoxGeometry(0.8, 1.6, gw * 2)), metal);
   beam.position.y = 8;
   gantry.add(beam);
-  const bannerMat = track3(new THREE.MeshBasicMaterial({ map: track3(bannerTexture("TOUGE DRIFT", "#0a0d18", "#ffffff", th.accent)) }));
+  const bannerMat = track3(new THREE.MeshBasicMaterial({ map: track3(bannerTexture("DRIFT KING", "#0a0d18", "#ffffff", th.accent)) }));
   for (const side of [1, -1]) {
     const banner = new THREE.Mesh(track3(new THREE.PlaneGeometry(gw * 1.8, 1.4)), bannerMat);
     banner.position.set(side * 0.42, 8, 0);
@@ -429,7 +429,7 @@ export function buildWorld(track: BuiltTrack, renderer: THREE.WebGLRenderer, the
     const N = track.samples.length;
 
     // Lâminas de publicidade nos trechos retos, fora do muro, alternando lados.
-    const ads = ["TOUGE DRIFT", "KAZE TURBO", "NEON FUEL", "SMOKE CLUB", "R35 GARAGE", "TOUGE 100%"];
+    const ads = ["DRIFT KING", "KING TURBO", "NEON FUEL", "SMOKE CLUB", "R35 GARAGE", "DRIFT 100%"];
     let adIdx = 0;
     for (let i = 0; i < N && adIdx < ads.length * 2; i += 34) {
       const p = track.samples[i];
