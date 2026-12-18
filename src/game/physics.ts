@@ -127,7 +127,8 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   fMaxR *= 1 - c.hb * handbrakeRelease;
   // Progressive rear-grip fade under lateral load lets throttle sustain a slide
   // instead of the rear tires snapping back into a rigid grip state.
-  fMaxR *= 1 - 0.16 * sliding;
+  // Keep steady-state rear grip; loose traction should come from actual wheelspin,
+  // handbrake or throttle demand, not from simply having any slip angle.
 
   /* ---------------------------- longitudinal -------------------------- */
   const arQ = u > 30 ? Math.atan2(v - REAR * c.yaw, u) : 0;
@@ -135,13 +136,15 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   let drive = 0;
   if (c.throttle > 0.02) {
     drive = (Math.min(st.power / Math.max(Math.abs(u), 40), st.torque) * c.throttle) / st.weight;
-    drive *= 1 - (1 - st.diffSlide) * rearSlide;
+    // A freer differential costs only a little drive under slide; don't make
+    // initiation bog the engine. Locked/LSD setups retain more wheel torque.
+    drive *= 1 - (1 - st.diffSlide) * rearSlide * 0.18;
     drive *= surf.driveMul ?? 1;
   }
   const tc = surf.tractionControl ?? "off";
   // Power oversteer: high throttle relative to rear grip progressively loosens the rear axle.
   const torqueLoad = drive / Math.max(1, fMaxR);
-  const powerSlide = c.throttle * clamp((torqueLoad - 0.10) * 0.9, 0, 0.78) * (tc === "off" ? 1 : 0.72);
+  const powerSlide = c.throttle * clamp((torqueLoad - 0.78) * 0.45, 0, 0.26) * (tc === "off" ? 1 : 0.7);
   fMaxR *= 1 - powerSlide;
   const wheelspinDemand = drive > fMaxR * 1.02;
   if (tc !== "off" && c.hb < 0.45 && drive > fMaxR) {
@@ -182,7 +185,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
 
   // Momentum assist: throttle keeps the slide alive instead of scrubbing speed.
   // Small momentum help + tyre scrub: sliding bleeds speed so the car tightens its line.
-  const momentum = 22 * c.throttle * sliding;
+  const momentum = 4 * c.throttle * sliding;
   // Sliding scrubs some speed for weight/tyre feel, but must not stall a healthy drift.
   const scrub = 0.07 * sliding * Math.max(0, u);
 
@@ -206,7 +209,7 @@ export function stepCar(c: CarPhys, inp: InputState, st: CarStats, surf: Surface
   // Handbrake flick: a controlled rotation kick when the handbrake is pulled at speed.
   if (c.hb > 0.5 && hbPrev <= 0.5 && speed > 65) {
     const dir = c.steerIn !== 0 ? Math.sign(c.steerIn) : Math.sign(c.yaw);
-    if (dir !== 0) c.yaw += dir * 0.45 * clamp(1 - absBeta / 0.6, 0, 1);
+    if (dir !== 0) c.yaw += dir * 0.16 * clamp(1 - absBeta / 0.6, 0, 1);
   }
   if (c.hb > 0.3) c.yaw = clamp(c.yaw, -2.4, 2.4);
 
